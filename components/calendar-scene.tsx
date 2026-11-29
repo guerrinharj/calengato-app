@@ -1,5 +1,10 @@
 "use client";
-import { Canvas, useFrame } from "@react-three/fiber";
+import {
+    Canvas,
+    useFrame,
+    useThree,
+    type ThreeEvent,
+} from "@react-three/fiber";
 import { OrbitControls, useTexture, ContactShadows } from "@react-three/drei";
 import {
     Component,
@@ -26,21 +31,84 @@ function Sheet({
     texture,
     back,
     y,
-    z = 0.025,
+    onNext,
 }: {
     texture: THREE.Texture;
     back: THREE.Texture;
     y: number;
-    z?: number;
+    onNext?: () => void;
 }) {
+    const frontGeometry = useRef<THREE.PlaneGeometry>(null);
+    const backGeometry = useRef<THREE.PlaneGeometry>(null);
+    const hovered = useRef(false);
+    const lift = useRef(0);
+    const canvas = useThree((state) => state.gl.domElement);
+
+    useEffect(() => {
+        return () => {
+            hovered.current = false;
+            canvas.style.cursor = "";
+        };
+    }, [canvas, onNext]);
+
+    function isCorner(event: ThreeEvent<PointerEvent | MouseEvent>) {
+        return event.uv && event.uv.x > 0.72 && event.uv.y < 0.28;
+    }
+
+    useFrame((_, delta) => {
+        const target = onNext && hovered.current ? 1 : 0;
+        const next = THREE.MathUtils.damp(lift.current, target, 12, delta);
+        const amount = Math.abs(next - target) < 0.001 ? target : next;
+        if (amount === lift.current) return;
+        lift.current = amount;
+
+        for (const [geometry, side] of [
+            [frontGeometry.current, 1],
+            [backGeometry.current, -1],
+        ] as const) {
+            if (!geometry) continue;
+            const positions = geometry.attributes.position;
+            for (let i = 0; i < positions.count; i++) {
+                const x = (side * positions.getX(i)) / W + 0.5;
+                const y = positions.getY(i) / H + 0.5;
+                const corner = THREE.MathUtils.smoothstep(x - y, 0.55, 1);
+                positions.setZ(i, side * amount * corner * 0.55);
+            }
+            positions.needsUpdate = true;
+        }
+    });
+
     return (
-        <group position={[0, y, z]}>
-            <mesh>
-                <planeGeometry args={[W, H]} />
+        <group position={[0, y, 0.025]}>
+            <mesh
+                onPointerMove={(event) => {
+                    if (!onNext) return;
+                    event.stopPropagation();
+                    const canTurn = event.buttons === 0 && isCorner(event);
+                    canvas.style.cursor = canTurn ? "pointer" : "";
+                    hovered.current =
+                        !!canTurn &&
+                        event.pointerType !== "touch" &&
+                        !window.matchMedia("(prefers-reduced-motion: reduce)")
+                            .matches;
+                }}
+                onPointerOut={() => {
+                    if (!onNext) return;
+                    hovered.current = false;
+                    canvas.style.cursor = "";
+                }}
+                onClick={(event) => {
+                    if (onNext && isCorner(event) && event.delta <= 4) {
+                        event.stopPropagation();
+                        onNext();
+                    }
+                }}
+            >
+                <planeGeometry ref={frontGeometry} args={[W, H, 20, 20]} />
                 <meshBasicMaterial map={texture} toneMapped={false} />
             </mesh>
             <mesh rotation={[0, Math.PI, 0]} position={[0, 0, -0.006]}>
-                <planeGeometry args={[W, H]} />
+                <planeGeometry ref={backGeometry} args={[W, H, 20, 20]} />
                 <meshBasicMaterial map={back} toneMapped={false} />
             </mesh>
         </group>
@@ -118,7 +186,8 @@ function Flip({
         </group>
     );
 }
-function Calendar({ page }: { page: number }) {
+function Calendar({ page, onNext }: { page: number; onNext: () => void }) {
+    const { width, height } = useThree((state) => state.size);
     const textures = useTexture(sources);
     useEffect(() => {
         textures.forEach((t) => {
@@ -158,8 +227,11 @@ function Calendar({ page }: { page: number }) {
     const [top, bottom] = faces(shown);
     const next = transition ? faces(transition.to) : [top, bottom];
     const reverse = !!transition && transition.to < transition.from;
+    const nextPage =
+        !transition && shown === page && shown < 13 ? onNext : undefined;
+    const fit = Math.min(1, width / Math.max(1, height * 0.96));
     return (
-        <group scale={open ? 0.83 : 1}>
+        <group scale={fit * (open ? 0.83 : 1)}>
             <mesh position={[0, open ? H / 2 : 0, -0.045]}>
                 <boxGeometry args={[W + 0.012, H + 0.012, 0.13]} />
                 <meshStandardMaterial color="#dedcd3" roughness={0.95} />
@@ -168,6 +240,7 @@ function Calendar({ page }: { page: number }) {
                 texture={textures[transition && reverse ? next[0] : top]}
                 back={textures[shown === 13 ? 25 : 24]}
                 y={open ? H / 2 : 0}
+                onNext={open ? undefined : nextPage}
             />
             {open && (
                 <>
@@ -181,6 +254,7 @@ function Calendar({ page }: { page: number }) {
                         }
                         back={textures[25]}
                         y={-H / 2}
+                        onNext={nextPage}
                     />
                 </>
             )}
@@ -244,15 +318,17 @@ function FlatFallback({ page }: { page: number }) {
 export default function CalendarScene({
     page,
     reset,
+    onNext,
 }: {
     page: number;
     reset: number;
+    onNext: () => void;
 }) {
     return (
         <SceneBoundary fallback={<FlatFallback page={page} />}>
             <Canvas
                 key={reset}
-                camera={{ position: [-2.3, 1.5, 7.6], fov: 38 }}
+                camera={{ position: [-2.3, 1.5, 7.6], fov: 28 }}
                 dpr={[1, 1.7]}
                 gl={{ antialias: true }}
                 fallback={<FlatFallback page={page} />}
@@ -261,7 +337,7 @@ export default function CalendarScene({
                 <directionalLight position={[4, 6, 5]} intensity={2} />
                 <directionalLight position={[-5, 1, -2]} intensity={0.6} />
                 <Suspense fallback={null}>
-                    <Calendar page={page} />
+                    <Calendar page={page} onNext={onNext} />
                     <ContactShadows
                         position={[0, -2.2, 0]}
                         opacity={0.2}

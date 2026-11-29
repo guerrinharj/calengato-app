@@ -12,7 +12,7 @@ export default function PurchaseForm() {
         );
     }
     return (
-        <form className="form" onSubmit={submit}>
+        <form className="form purchase-form" onSubmit={submit}>
             <div>
                 <label>QUANTIDADE</label>
                 <div className="qty">
@@ -45,29 +45,27 @@ export default function PurchaseForm() {
                     required
                 />
             </div>
-            <div className="two">
-                <div>
-                    <label htmlFor="email">E-MAIL</label>
-                    <input
-                        name="email"
-                        id="email"
-                        type="email"
-                        autoComplete="email"
-                        placeholder="voce@email.com"
-                        required
-                    />
-                </div>
-                <div>
-                    <label htmlFor="phone">WHATSAPP</label>
-                    <input
-                        name="phone"
-                        id="phone"
-                        type="tel"
-                        autoComplete="tel"
-                        placeholder="(21) 99999-9999"
-                        required
-                    />
-                </div>
+            <div>
+                <label htmlFor="email">E-MAIL</label>
+                <input
+                    name="email"
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="voce@email.com"
+                    required
+                />
+            </div>
+            <div>
+                <label htmlFor="phone">WHATSAPP</label>
+                <input
+                    name="phone"
+                    id="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="(21) 99999-9999"
+                    required
+                />
             </div>
             <div>
                 <label htmlFor="fulfillment">COMO RECEBER</label>
@@ -110,9 +108,9 @@ export default function PurchaseForm() {
                     </p>
                 </div>
             )}
-            <div>
-                <label>FORMA DE PAGAMENTO</label>
-                <div className="methods">
+            <fieldset className="methods">
+                <legend>FORMA DE PAGAMENTO</legend>
+                <div>
                     <label>
                         <input
                             type="radio"
@@ -126,7 +124,7 @@ export default function PurchaseForm() {
                         <input type="radio" name="pay" value="Cartão" /> Cartão
                     </label>
                 </div>
-            </div>
+            </fieldset>
             <div className="total">
                 <span>Total dos calendários</span>
                 <strong>{money(quantity * campaign.price)}</strong>

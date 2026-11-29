@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { art, months } from "@/lib/campaign";
 const CalendarScene = dynamic(() => import("./calendar-scene"), {
     ssr: false,
@@ -9,18 +9,18 @@ const CalendarScene = dynamic(() => import("./calendar-scene"), {
 export default function CalendarViewer() {
     const [page, setPage] = useState(0);
     const [reset, setReset] = useState(0);
+    const nextPage = useCallback(() => {
+        setPage((current) => Math.min(current + 1, months.length - 1));
+    }, []);
     return (
         <>
             <div className="viewer">
-                <div className="viewerlabel eyebrow">
-                    Objeto interativo
-                    <br />
-                    <span className="muted">
-                        {months[page]} / {String(page + 1).padStart(2, "0")}
-                    </span>
-                </div>
                 <div className="stage three-stage">
-                    <CalendarScene page={page} reset={reset} />
+                    <CalendarScene
+                        page={page}
+                        reset={reset}
+                        onNext={nextPage}
+                    />
                 </div>
                 <div className="controls">
                     <button
@@ -44,7 +44,7 @@ export default function CalendarViewer() {
                     <button
                         aria-label="Próximo"
                         disabled={page === 13}
-                        onClick={() => setPage((p) => p + 1)}
+                        onClick={nextPage}
                     >
                         →
                     </button>
@@ -55,10 +55,6 @@ export default function CalendarViewer() {
                         ↺ Vista inicial
                     </button>
                 </div>
-            </div>
-            <div className="captionrow">
-                <span>↔ Arraste para girar nos eixos X e Y.</span>
-                <span>26 artes originais · 12 meses</span>
             </div>
             <noscript>
                 <img src={art(26)} alt="Capa do calendário" width="400" />
