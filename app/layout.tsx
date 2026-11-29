@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-    title: "Calengato 2027",
+    title: "Calengato",
     description:
         "Um calendário independente em apoio às protetoras de colônias de gatos.",
 };

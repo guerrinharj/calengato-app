@@ -114,28 +114,39 @@ header {
     color: var(--muted);
 }
 .hero {
-    padding: 24px 5vw 0;
+    padding-top: 24px;
 }
-.herohead {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-    padding-bottom: 18px;
+.home {
+    --title-size: clamp(40px, 7vw, 88px);
+    --title-bottom: max(12px, env(safe-area-inset-bottom));
+    --title-height: calc(var(--title-size) + 8px + var(--title-bottom));
+    isolation: isolate;
+    background: var(--paper);
 }
-.herohead h1 {
-    font: italic clamp(54px, 9vw, 140px)/0.9 var(--serif);
+.home :focus-visible {
+    scroll-margin-bottom: calc(var(--title-height) + 8px);
+}
+.home > section {
+    width: 100%;
+    min-height: 100vh;
+}
+.home-title {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    margin: 0;
+    padding: 8px 0 var(--title-bottom);
+    font: italic var(--title-size)/1 var(--serif);
     letter-spacing: -0.085em;
-    margin: 7px 0 0;
-}
-.herohead .edition {
-    font: italic clamp(28px, 5vw, 66px)/1 var(--serif);
-    letter-spacing: -0.07em;
+    text-align: center;
+    pointer-events: none;
+    color: white;
+    mix-blend-mode: difference;
 }
 .viewer {
     position: relative;
     overflow: hidden;
-    height: clamp(620px, 86vh, 980px);
+    height: clamp(460px, calc(100svh - var(--title-height) - 24px), 980px);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -317,14 +328,21 @@ header {
     padding: 0 10px;
 }
 .section {
-    max-width: min(90vw, 640px);
+    width: min(90vw, 640px);
     margin: 0 auto;
     padding: 60px 0;
 }
-.section h2 {
-    font: italic clamp(43px, 6vw, 85px)/0.98 var(--serif);
-    letter-spacing: -0.07em;
-    margin: 15px 0;
+.project,
+.home > #comprar {
+    display: grid;
+    align-content: center;
+}
+.project {
+    background: var(--ink);
+    color: var(--paper);
+}
+.home > #comprar {
+    padding-bottom: var(--title-height);
 }
 .section p {
     font-size: 17px;
@@ -646,16 +664,10 @@ td button {
         padding: 9px 10px;
     }
     .hero {
-        padding: 20px 4vw 0;
-    }
-    .herohead h1 {
-        font-size: 16vw;
-    }
-    .herohead .edition {
-        font-size: 9vw;
+        padding-top: 20px;
     }
     .viewer {
-        height: clamp(460px, 74vh, 680px);
+        height: clamp(360px, calc(100svh - var(--title-height) - 20px), 680px);
     }
     .model {
         --w: 75vw;
