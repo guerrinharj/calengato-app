@@ -36,4 +36,5 @@ Não colocar o token Mercado Pago, webhook secret ou Supabase service role em va
 ## Estado da verificação
 
 Os arquivos e as 26 texturas foram empacotados. A instalação npm não foi possível no ambiente de geração (dependências ausentes do cache e acesso ao registry não concluído), portanto o build, a checagem TypeScript e o teste em navegador ainda precisam ser executados localmente.
+
 # calengato-app
