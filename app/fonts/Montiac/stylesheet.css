@@ -1,0 +1,78 @@
+@font-face {
+    font-family: 'Montiac Mono';
+    src: url('Montiac-ItalicMono.eot');
+    src: local('Montiac Mono Italic'), local('Montiac-ItalicMono'),
+        url('Montiac-ItalicMono.eot?#iefix') format('embedded-opentype'),
+        url('Montiac-ItalicMono.woff2') format('woff2'),
+        url('Montiac-ItalicMono.woff') format('woff'),
+        url('Montiac-ItalicMono.ttf') format('truetype');
+    font-weight: normal;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Montiac SemiMono';
+    src: url('Montiac-SemiMono.eot');
+    src: local('Montiac SemiMono'), local('Montiac-SemiMono'),
+        url('Montiac-SemiMono.eot?#iefix') format('embedded-opentype'),
+        url('Montiac-SemiMono.woff2') format('woff2'),
+        url('Montiac-SemiMono.woff') format('woff'),
+        url('Montiac-SemiMono.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Montiac';
+    src: url('Montiac-Italic.eot');
+    src: local('Montiac Regular Italic'), local('Montiac-Italic'),
+        url('Montiac-Italic.eot?#iefix') format('embedded-opentype'),
+        url('Montiac-Italic.woff2') format('woff2'),
+        url('Montiac-Italic.woff') format('woff'),
+        url('Montiac-Italic.ttf') format('truetype');
+    font-weight: normal;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Montiac Mono';
+    src: url('Montiac-Mono.eot');
+    src: local('Montiac Mono'), local('Montiac-Mono'),
+        url('Montiac-Mono.eot?#iefix') format('embedded-opentype'),
+        url('Montiac-Mono.woff2') format('woff2'),
+        url('Montiac-Mono.woff') format('woff'),
+        url('Montiac-Mono.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Montiac';
+    src: url('Montiac-Regular.eot');
+    src: local('Montiac Regular'), local('Montiac-Regular'),
+        url('Montiac-Regular.eot?#iefix') format('embedded-opentype'),
+        url('Montiac-Regular.woff2') format('woff2'),
+        url('Montiac-Regular.woff') format('woff'),
+        url('Montiac-Regular.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Montiac SemiMono';
+    src: url('Montiac-ItalicSemiMono.eot');
+    src: local('Montiac SemiMono Italic'), local('Montiac-ItalicSemiMono'),
+        url('Montiac-ItalicSemiMono.eot?#iefix') format('embedded-opentype'),
+        url('Montiac-ItalicSemiMono.woff2') format('woff2'),
+        url('Montiac-ItalicSemiMono.woff') format('woff'),
+        url('Montiac-ItalicSemiMono.ttf') format('truetype');
+    font-weight: 500;
+    font-style: italic;
+    font-display: swap;
+}
+

@@ -8,7 +8,7 @@
     --muted: #797970;
     --line: #d0d0c5;
     --accent: #d6db9d;
-    --serif: Georgia, "Times New Roman", serif;
+    --serif: var(--font-montiac), Georgia, "Times New Roman", serif;
 }
 html {
     scroll-behavior: smooth;
@@ -17,12 +17,14 @@ body {
     margin: 0;
     background: var(--paper);
     color: var(--ink);
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--serif);
+    font-style: italic;
     font-size: 14px;
 }
 button,
 input,
-select {
+select,
+textarea {
     font: inherit;
     color: inherit;
 }
@@ -64,8 +66,6 @@ header {
     letter-spacing: -2px;
 }
 .brand small {
-    font-family: Arial;
-    font-style: normal;
     font-size: 10px;
     letter-spacing: 1px;
     margin-left: 8px;
@@ -130,6 +130,31 @@ header {
     width: 100%;
     min-height: 100vh;
 }
+@media (prefers-reduced-motion: no-preference) {
+    .home :is(
+        .stage,
+        .controls > *,
+        .project p,
+        .groups > li,
+        #comprar .section > :not(form),
+        .purchase-form > *
+    ) {
+        translate: 0 calc(var(--scroll-offset, 0) * var(--parallax-distance, 16px));
+        opacity: calc(var(--center-opacity, 1) * var(--resting-opacity, 1));
+    }
+    .home .stage {
+        --parallax-distance: 58px;
+    }
+    .home .project p:first-child {
+        --parallax-distance: 40px;
+    }
+    .home .price {
+        --parallax-distance: 32px;
+    }
+    .home :is(.controls, .groups, .purchase-form) > :nth-child(even) {
+        --parallax-distance: 24px;
+    }
+}
 .home-title {
     position: fixed;
     inset: auto 0 0;
@@ -145,7 +170,7 @@ header {
 }
 .viewer {
     position: relative;
-    overflow: hidden;
+    overflow: clip;
     height: clamp(460px, calc(100svh - var(--title-height) - 24px), 980px);
     display: flex;
     flex-direction: column;
@@ -315,6 +340,7 @@ header {
     border-radius: 2px;
 }
 .controls button:disabled {
+    --resting-opacity: 0.4;
     opacity: 0.4;
     cursor: default;
 }
@@ -341,8 +367,25 @@ header {
     background: var(--ink);
     color: var(--paper);
 }
+.project p + p {
+    margin-top: 36px;
+}
+.project .section {
+    width: min(88vw, 860px);
+    margin-inline: 6vw auto;
+}
+.project :is(p + p, .groups) {
+    margin-inline-start: clamp(12px, 9vw, 130px);
+}
 .home > #comprar {
     padding-bottom: var(--title-height);
+}
+#comprar .section {
+    width: min(88vw, 560px);
+    margin-inline: auto 6vw;
+}
+.home .purchase-form > :nth-child(even) {
+    margin-inline-start: clamp(12px, 5vw, 64px);
 }
 .section p {
     font-size: 17px;
@@ -364,7 +407,7 @@ header {
 }
 
 .price {
-    font: italic 44px var(--serif);
+    font-size: 44px;
     letter-spacing: -2px;
     margin: 25px 0 5px;
 }
@@ -549,7 +592,7 @@ header {
 }
 .kpi strong {
     display: block;
-    font: italic clamp(28px, 4vw, 47px) var(--serif);
+    font-size: clamp(28px, 4vw, 47px);
     letter-spacing: -2px;
     margin-top: 14px;
 }
