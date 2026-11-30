@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { signOut } from "@/app/login/actions";
 export function Header({ area }: { area: "login" | "admin" }) {
     return (
         <header>
@@ -9,7 +10,9 @@ export function Header({ area }: { area: "login" | "admin" }) {
                 {area === "admin" ? (
                     <>
                         <Link href="/">Site</Link>
-                        <Link href="/login">Sair ↗</Link>
+                        <form action={signOut}>
+                            <button className="nav-logout" type="submit">Sair ↗</button>
+                        </form>
                     </>
                 ) : (
                     <Link href="/">Voltar ao site</Link>

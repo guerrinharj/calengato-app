@@ -78,8 +78,14 @@ header {
     text-transform: uppercase;
     letter-spacing: 1px;
 }
-.nav a:hover {
+.nav a:hover,
+.nav-logout:hover {
     text-decoration: underline;
+}
+.nav-logout {
+    padding: 0;
+    text-transform: inherit;
+    letter-spacing: inherit;
 }
 .pill {
     display: inline-flex;

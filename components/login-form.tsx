@@ -1,21 +1,17 @@
 "use client";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useActionState } from "react";
+import { signIn } from "@/app/login/actions";
 export default function LoginForm() {
-    const [message, setMessage] = useState("");
-    function submit(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        setMessage(
-            "Autenticação ainda não configurada. Utilize a demonstração do painel, sem inserir credenciais reais.",
-        );
-    }
+    const [{ message }, action, pending] = useActionState(signIn, { message: "" });
     return (
         <>
-            <form className="form" onSubmit={submit}>
+            <form className="form" action={action}>
                 <div>
                     <label htmlFor="loginEmail">E-MAIL</label>
                     <input
                         id="loginEmail"
+                        name="email"
                         type="email"
                         placeholder="seu@email.com"
                         autoComplete="username"
@@ -26,19 +22,16 @@ export default function LoginForm() {
                     <label htmlFor="password">SENHA</label>
                     <input
                         id="password"
+                        name="password"
                         type="password"
                         placeholder="Sua senha"
                         autoComplete="current-password"
                         required
                     />
                 </div>
-                <button className="pill">Entrar →</button>
-                <Link className="outline" href="/admin">
-                    Explorar painel demonstrativo
-                </Link>
-                <div className="note">
-                    Autenticação pendente. Não use senhas reais.
-                </div>
+                <button className="pill" type="submit" disabled={pending}>
+                    {pending ? "Entrando…" : "Entrar →"}
+                </button>
                 {message && (
                     <div className="notice" role="status">
                         {message}

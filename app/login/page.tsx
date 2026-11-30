@@ -1,6 +1,11 @@
+import { redirect } from "next/navigation";
 import { Header } from "@/components/header";
 import LoginForm from "@/components/login-form";
-export default function LoginPage() {
+import { getAdminUser } from "@/lib/supabase/admin";
+
+export default async function LoginPage() {
+    if (await getAdminUser()) redirect("/admin");
+
     return (
         <>
             <Header area="login" />
