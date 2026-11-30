@@ -117,7 +117,7 @@ header {
     padding-top: 24px;
 }
 .home {
-    --title-size: clamp(40px, 7vw, 88px);
+    --title-size: clamp(22px, 2.8vw, 36px);
     --title-bottom: max(12px, env(safe-area-inset-bottom));
     --title-height: calc(var(--title-size) + 8px + var(--title-bottom));
     isolation: isolate;
@@ -127,10 +127,50 @@ header {
     scroll-margin-bottom: calc(var(--title-height) + 8px);
 }
 .home > section {
+    position: relative;
     width: 100%;
     min-height: 100vh;
 }
+.calendar-photos {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+    --photo-opacity: 0.55;
+}
+.hero .calendar-photos,
+#comprar .calendar-photos {
+    --photo-opacity: 0.34;
+}
+.calendar-photo {
+    --display-width: min(var(--photo-width), 420px);
+    position: absolute;
+    top: var(--photo-y);
+    left: calc((100% - var(--display-width)) * var(--photo-x));
+    width: var(--display-width);
+    height: auto;
+    translate: 0 -50%;
+    opacity: calc(var(--photo-opacity) * 0.65);
+    mask-image: radial-gradient(circle, black 25%, transparent 68%);
+}
+.home > section > .section {
+    position: relative;
+}
+@media (max-width: 700px) {
+    .calendar-photo {
+        --display-width: 34vw;
+    }
+}
 @media (prefers-reduced-motion: no-preference) {
+    .calendar-photo {
+        --focus: var(--photo-focus, 0.45);
+        opacity: calc(var(--photo-opacity) * var(--focus));
+        mask-image: radial-gradient(
+            circle,
+            black calc(12% + var(--focus) * 30%),
+            transparent calc(42% + var(--focus) * 34%)
+        );
+    }
     .home :is(
         .stage,
         .controls > *,
@@ -154,19 +194,60 @@ header {
     .home :is(.controls, .groups, .purchase-form) > :nth-child(even) {
         --parallax-distance: 24px;
     }
+    .home-title {
+        animation: title-sway 5.5s ease-in-out infinite alternate;
+    }
+}
+@keyframes title-sway {
+    from {
+        transform: perspective(520px) rotateX(10deg) rotateY(-14deg) rotateZ(-3deg);
+    }
+    to {
+        transform: perspective(520px) rotateX(-9deg) rotateY(12deg) rotateZ(2deg);
+    }
 }
 .home-title {
     position: fixed;
-    inset: auto 0 0;
+    left: 50%;
+    bottom: 0;
+    translate: -50% 0;
     z-index: 10;
     margin: 0;
     padding: 8px 0 var(--title-bottom);
     font: italic var(--title-size)/1 var(--serif);
     letter-spacing: -0.085em;
-    text-align: center;
     pointer-events: none;
     color: white;
+    text-shadow:
+        1px 1px #b0ada4,
+        2px 2px #918e85;
+    transform-origin: center bottom;
     mix-blend-mode: difference;
+}
+.calendar-corner {
+    position: fixed;
+    z-index: 10;
+    width: clamp(20px, 3vw, 42px);
+    aspect-ratio: 1;
+    color: white;
+    mix-blend-mode: difference;
+    pointer-events: none;
+}
+.calendar-corner--top-left,
+.calendar-corner--top-right {
+    top: max(12px, env(safe-area-inset-top));
+}
+.calendar-corner--bottom-left,
+.calendar-corner--bottom-right {
+    bottom: var(--title-bottom);
+}
+.calendar-corner--top-left,
+.calendar-corner--bottom-left {
+    left: max(12px, env(safe-area-inset-left));
+}
+.calendar-corner--top-right,
+.calendar-corner--bottom-right {
+    right: max(12px, env(safe-area-inset-right));
 }
 .viewer {
     position: relative;
@@ -363,10 +444,6 @@ header {
     display: grid;
     align-content: center;
 }
-.project {
-    background: var(--ink);
-    color: var(--paper);
-}
 .project p + p {
     margin-top: 36px;
 }
@@ -381,11 +458,11 @@ header {
     padding-bottom: var(--title-height);
 }
 #comprar .section {
-    width: min(88vw, 560px);
-    margin-inline: auto 6vw;
+    width: min(84vw, 960px);
+    margin-inline: auto;
 }
-.home .purchase-form > :nth-child(even) {
-    margin-inline-start: clamp(12px, 5vw, 64px);
+#comprar .section > :is(.price, .note) {
+    text-align: center;
 }
 .section p {
     font-size: 17px;
@@ -435,9 +512,23 @@ header {
     border-radius: 2px;
 }
 .purchase-form {
-    max-width: 480px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: 28px;
     gap: 20px;
+}
+.purchase-form > :is(.note, .notice) {
+    grid-column: 1 / -1;
+}
+@media (max-width: 820px) {
+    .purchase-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 560px) {
+    .purchase-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .purchase-form input:not([type="radio"]),

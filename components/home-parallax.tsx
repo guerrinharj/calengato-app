@@ -18,6 +18,7 @@ export default function HomeParallax() {
         const home = marker.current?.parentElement;
         if (!home) return;
         const root = home;
+        const photos = Array.from(root.querySelectorAll<HTMLElement>(".calendar-photo"));
 
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         let frame = 0;
@@ -38,6 +39,12 @@ export default function HomeParallax() {
             offset += (target - offset) * (1 - Math.exp(-elapsed / (movement ? 45 : 180)));
 
             const center = window.innerHeight / 2;
+            const photoFocus = photos.map((photo) => {
+                const bounds = photo.getBoundingClientRect();
+                const distance = Math.abs(bounds.top + bounds.height / 2 - center);
+                const focus = Math.max(0, 1 - distance / Math.max(center, 1));
+                return { photo, focus: focus * focus * (3 - 2 * focus) };
+            });
             const opacities = Array.from(
                 root.querySelectorAll<HTMLElement>(parallaxElements),
                 (element) => {
@@ -47,6 +54,10 @@ export default function HomeParallax() {
                     return { element, opacity: 0.65 + 0.35 * progress };
                 },
             );
+
+            for (const { photo, focus } of photoFocus) {
+                photo.style.setProperty("--photo-focus", focus.toFixed(3));
+            }
 
             for (const { element, opacity } of opacities) {
                 element.style.setProperty("--center-opacity", opacity.toFixed(3));
