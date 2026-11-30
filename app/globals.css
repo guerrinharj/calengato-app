@@ -8,7 +8,7 @@
     --muted: #797970;
     --line: #d0d0c5;
     --accent: #d6db9d;
-    --serif: var(--font-montiac), Georgia, "Times New Roman", serif;
+    --serif: var(--font-ogg), Georgia, "Times New Roman", serif;
 }
 html {
     scroll-behavior: smooth;
@@ -19,6 +19,7 @@ body {
     color: var(--ink);
     font-family: var(--serif);
     font-style: italic;
+    font-weight: 500;
     font-size: 14px;
 }
 button,

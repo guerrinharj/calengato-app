@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
-const montiac = localFont({
-    src: "./fonts/Montiac/Montiac-Italic.ttf",
-    variable: "--font-montiac",
-    weight: "400",
+const ogg = localFont({
+    src: "./fonts/Ogg/Ogg-MediumItalic.ttf",
+    variable: "--font-ogg",
+    weight: "500",
     style: "italic",
     display: "swap",
 });
@@ -21,7 +21,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }) {
     return (
-        <html lang="pt-BR" className={montiac.variable}>
+        <html lang="pt-BR" className={ogg.variable}>
             <body>{children}</body>
         </html>
     );
