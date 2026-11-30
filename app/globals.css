@@ -48,46 +48,6 @@ select:focus-visible {
     outline: 2px solid #737a32;
     outline-offset: 3px;
 }
-header {
-    height: 72px;
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 5vw;
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    background: var(--paper);
-}
-.brand {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 27px;
-    letter-spacing: -2px;
-}
-.brand small {
-    font-size: 10px;
-    letter-spacing: 1px;
-    margin-left: 8px;
-}
-.nav {
-    display: flex;
-    gap: 24px;
-    align-items: center;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-.nav a:hover,
-.nav-logout:hover {
-    text-decoration: underline;
-}
-.nav-logout {
-    padding: 0;
-    text-transform: inherit;
-    letter-spacing: inherit;
-}
 .pill {
     display: inline-flex;
     align-items: center;
@@ -497,12 +457,9 @@ header {
 .project p + p {
     margin-top: 36px;
 }
-.project .section {
-    width: min(88vw, 860px);
-    margin-inline: 6vw auto;
-}
-.project :is(p + p, .groups) {
-    margin-inline-start: clamp(12px, 9vw, 130px);
+.project p {
+    margin-inline: auto;
+    text-align: center;
 }
 .home > #comprar {
     padding-bottom: var(--title-height);
@@ -563,6 +520,7 @@ header {
 }
 .purchase-form {
     display: grid;
+    font-style: normal;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: 28px;
     gap: 20px;
@@ -671,8 +629,12 @@ header {
 .page.active {
     display: block;
 }
+.login,
+.admin {
+    font-style: normal;
+}
 .login {
-    min-height: calc(100vh - 72px);
+    min-height: 100svh;
     display: grid;
     grid-template-columns: 1fr 1fr;
 }
@@ -703,7 +665,8 @@ header {
 }
 .loginpanel h1,
 .admin h1 {
-    font: italic clamp(44px, 6vw, 80px)/1 var(--serif);
+    font-size: clamp(44px, 6vw, 80px);
+    line-height: 1;
     letter-spacing: -0.07em;
     margin: 16px 0;
 }
@@ -833,26 +796,6 @@ td button {
     display: none;
 }
 @media (max-width: 700px) {
-    header {
-        height: 60px;
-        padding: 0 4vw;
-    }
-    .brand {
-        font-size: 23px;
-    }
-    .brand small {
-        display: none;
-    }
-    .nav {
-        gap: 12px;
-        font-size: 10px;
-    }
-    .nav .hide {
-        display: none;
-    }
-    .nav .pill {
-        padding: 9px 10px;
-    }
     .hero {
         padding-top: 20px;
     }

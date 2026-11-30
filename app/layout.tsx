@@ -3,10 +3,11 @@ import localFont from "next/font/local";
 import "./globals.css";
 
 const ogg = localFont({
-    src: "./fonts/Ogg/Ogg-MediumItalic.ttf",
+    src: [
+        { path: "./fonts/Ogg/Ogg-MediumItalic.ttf", weight: "500", style: "italic" },
+        { path: "./fonts/Ogg/Ogg-Medium.ttf", weight: "500", style: "normal" },
+    ],
     variable: "--font-ogg",
-    weight: "500",
-    style: "italic",
     display: "swap",
 });
 

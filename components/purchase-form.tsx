@@ -155,7 +155,7 @@ export default function PurchaseForm() {
                 <strong>{money(quantity * campaign.price)}</strong>
             </div>
             <button className="pill" type="submit">
-                Comprar com Mercado Pago ↗
+                Comprar
             </button>
             <div className="note">
                 Ambiente de desenvolvimento. Nenhuma cobrança será realizada

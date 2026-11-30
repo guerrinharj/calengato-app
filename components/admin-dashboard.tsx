@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { signOut } from "@/app/login/actions";
 import { campaign, money } from "@/lib/campaign";
 type Order = {
     id: string;
@@ -121,6 +122,9 @@ export default function AdminDashboard() {
                     <button onClick={csv} className="pill">
                         Exportar CSV ↓
                     </button>
+                    <form action={signOut}>
+                        <button className="outline" type="submit">Sair ↗</button>
+                    </form>
                 </div>
             </div>
             <div className="kpis">
