@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const parallaxElements = [
     ".stage",
@@ -10,15 +10,86 @@ const parallaxElements = [
     "#comprar .section > :not(form)",
     ".purchase-form > *",
 ].join(", ");
+const photoSelector = ".calendar-photo[data-meow]";
+
+type MeowPlayer = {
+    context: AudioContext;
+    gain: GainNode;
+    buffers?: Map<string, AudioBuffer>;
+    playing?: AudioBufferSourceNode;
+};
 
 export default function HomeParallax() {
-    const marker = useRef<HTMLSpanElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
+    const audio = useRef<MeowPlayer | null>(null);
+    const soundEnabled = useRef(true);
+    const preparing = useRef(false);
+    const [sound, setSound] = useState<"off" | "loading" | "on" | "error">("on");
+
+    const prepareSound = useCallback(async () => {
+        if (preparing.current) return;
+        preparing.current = true;
+        try {
+            if (!audio.current) {
+                const context = new AudioContext();
+                const gain = context.createGain();
+                gain.gain.value = 0;
+                gain.connect(context.destination);
+                audio.current = { context, gain };
+            }
+
+            const player = audio.current;
+            await player.context.resume();
+            if (!player.buffers) {
+                const photos = button.current?.parentElement?.querySelectorAll<HTMLImageElement>(photoSelector);
+                if (!photos) return;
+
+                const clips = await Promise.all(Array.from(photos, async (photo) => {
+                    const id = photo.dataset.meow ?? "";
+                    const path = id === "1" ? "/assets/meow.mp3" : `/assets/meows/${id}.wav`;
+                    const response = await fetch(path);
+                    if (!response.ok) throw new Error("Falha ao carregar o miado");
+                    const buffer = await player.context.decodeAudioData(await response.arrayBuffer());
+                    return [id, buffer] as const;
+                }));
+                player.buffers = new Map(clips);
+            }
+            if (audio.current !== player || !soundEnabled.current) return;
+            player.gain.gain.value = 0.12;
+            setSound("on");
+        } catch {
+            if (button.current && soundEnabled.current) {
+                soundEnabled.current = false;
+                setSound("error");
+            }
+        } finally {
+            preparing.current = false;
+        }
+    }, []);
+
+    function toggleSound() {
+        if (soundEnabled.current) {
+            soundEnabled.current = false;
+            const player = audio.current;
+            if (player) {
+                player.gain.gain.value = 0;
+                player.playing?.stop();
+                player.playing = undefined;
+            }
+            setSound("off");
+        } else {
+            soundEnabled.current = true;
+            setSound("loading");
+            void prepareSound();
+        }
+    }
 
     useEffect(() => {
-        const home = marker.current?.parentElement;
+        const home = button.current?.parentElement;
         if (!home) return;
         const root = home;
-        const photos = Array.from(root.querySelectorAll<HTMLElement>(".calendar-photo"));
+        const photos = Array.from(root.querySelectorAll<HTMLImageElement>(photoSelector));
+        let hoveredPhoto: HTMLImageElement | undefined;
 
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         let frame = 0;
@@ -92,20 +163,97 @@ export default function HomeParallax() {
             schedule();
         }
 
+        function clearHover() {
+            hoveredPhoto = undefined;
+        }
+
+        function unlockSound(event: Event) {
+            const toggle = button.current;
+            if (!soundEnabled.current || (toggle && event.composedPath().includes(toggle))) return;
+            const player = audio.current;
+            if (player?.buffers && player.context.state === "running") return;
+            void prepareSound();
+        }
+
+        function handlePhotoHover(event: PointerEvent) {
+            const player = audio.current;
+            if (!soundEnabled.current || !player?.buffers || event.pointerType === "touch" || event.buttons) {
+                clearHover();
+                return;
+            }
+            if (event.target instanceof Element && event.target.closest("button, input, select, textarea, a, label")) {
+                clearHover();
+                return;
+            }
+
+            // The photos sit behind the calendar and form, so test their visible
+            // circles without putting an interactive layer over either component.
+            const photo = photos.find((image) => {
+                if (!image.complete || !image.naturalWidth) return false;
+                const focus = reducedMotion.matches ? 0.65 : Number(image.style.getPropertyValue("--photo-focus") || 0.45);
+                if (focus < 0.2) return false;
+
+                const { left, top, width, height } = image.getBoundingClientRect();
+                const x = event.clientX - left - width / 2;
+                const y = event.clientY - top - height / 2;
+                const radius = Math.hypot(width, height) * (0.34 + focus * 0.22) / 2;
+                return Math.abs(x) <= width / 2 && Math.abs(y) <= height / 2 && Math.hypot(x, y) <= radius;
+            });
+            if (photo === hoveredPhoto) return;
+            hoveredPhoto = photo;
+
+            const buffer = photo && player.buffers?.get(photo.dataset.meow ?? "");
+            if (!buffer) return;
+            player.playing?.stop();
+            const meow = player.context.createBufferSource();
+            meow.buffer = buffer;
+            meow.connect(player.gain);
+            meow.onended = () => {
+                meow.disconnect();
+                if (player.playing === meow) player.playing = undefined;
+            };
+            player.playing = meow;
+            meow.start();
+        }
+
         const resizeObserver = new ResizeObserver(schedule);
         resizeObserver.observe(root);
         window.addEventListener("resize", schedule);
         window.addEventListener("scroll", schedule, { passive: true });
+        window.addEventListener("pointerup", unlockSound, true);
+        window.addEventListener("keydown", unlockSound, true);
+        root.addEventListener("pointermove", handlePhotoHover, { passive: true });
+        root.addEventListener("pointerleave", clearHover);
         reducedMotion.addEventListener("change", updateMotionPreference);
         schedule();
         return () => {
             resizeObserver.disconnect();
             window.removeEventListener("resize", schedule);
             window.removeEventListener("scroll", schedule);
+            window.removeEventListener("pointerup", unlockSound, true);
+            window.removeEventListener("keydown", unlockSound, true);
+            root.removeEventListener("pointermove", handlePhotoHover);
+            root.removeEventListener("pointerleave", clearHover);
             reducedMotion.removeEventListener("change", updateMotionPreference);
             reset();
+            const player = audio.current;
+            audio.current = null;
+            if (player) void player.context.close();
         };
-    }, []);
+    }, [prepareSound]);
 
-    return <span ref={marker} hidden />;
+    return (
+        <button
+            ref={button}
+            className="meow-toggle"
+            type="button"
+            disabled={sound === "loading"}
+            onClick={toggleSound}
+        >
+            {sound === "loading" && "Carregando miados…"}
+            {sound === "error" && "Tentar ativar miados"}
+            {sound === "off" && "Ativar miados"}
+            {sound === "on" && "Silenciar miados"}
+        </button>
+    );
 }

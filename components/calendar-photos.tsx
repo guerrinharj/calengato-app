@@ -30,6 +30,7 @@ export default function CalendarPhotos({ section }: { section: keyof typeof phot
                 <Image
                     key={page}
                     className="calendar-photo"
+                    data-meow={page}
                     src={art(page)}
                     alt=""
                     width={969}

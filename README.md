@@ -15,6 +15,8 @@ Acesse http://localhost:3000. Para checar: `npm run typecheck` e `npm run build`
 
 ## O que existe
 
+- Miados ligados por padrão na página inicial. Após o primeiro clique, toque ou tecla liberar o áudio no navegador, passe o cursor sobre uma foto para ouvir seu clipe. Use **Silenciar miados** para desligar. As gravações e as licenças estão nos [créditos de áudio](public/assets/meows/creditos.txt).
+
 - Páginas em `app/`, componentes React em `components/`, constantes em `lib/campaign.ts`.
 - Calendário WebGL com espiral de geometria 3D, rotação orbital X/Y, folhas frente/verso, animação de dobra entre meses adjacentes e fallback 2D. A geometria é aproximada, não baseada em medidas físicas confirmadas.
 - As 26 artes do PDF em `public/assets/calendar/` (JPEG). Páginas 1–24 são fotografia/mês em pares; 25 é contracapa e 26 é capa.

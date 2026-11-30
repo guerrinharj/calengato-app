@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { CalendarDiamond } from "@/components/calendar-corners";
 import { campaign, money, pickupPoints } from "@/lib/campaign";
 export default function PurchaseForm() {
     const [quantity, setQuantity] = useState(1);
@@ -14,7 +15,10 @@ export default function PurchaseForm() {
     return (
         <form className="form purchase-form" onSubmit={submit}>
             <div>
-                <label>QUANTIDADE</label>
+                <label>
+                    <CalendarDiamond className="field-diamond" />
+                    QUANTIDADE
+                </label>
                 <div className="qty">
                     <button
                         type="button"
@@ -36,7 +40,10 @@ export default function PurchaseForm() {
                 </div>
             </div>
             <div>
-                <label htmlFor="name">NOME COMPLETO</label>
+                <label htmlFor="name">
+                    <CalendarDiamond className="field-diamond" />
+                    NOME COMPLETO
+                </label>
                 <input
                     name="name"
                     id="name"
@@ -46,7 +53,10 @@ export default function PurchaseForm() {
                 />
             </div>
             <div>
-                <label htmlFor="email">E-MAIL</label>
+                <label htmlFor="email">
+                    <CalendarDiamond className="field-diamond" />
+                    E-MAIL
+                </label>
                 <input
                     name="email"
                     id="email"
@@ -57,7 +67,10 @@ export default function PurchaseForm() {
                 />
             </div>
             <div>
-                <label htmlFor="phone">WHATSAPP</label>
+                <label htmlFor="phone">
+                    <CalendarDiamond className="field-diamond" />
+                    WHATSAPP
+                </label>
                 <input
                     name="phone"
                     id="phone"
@@ -68,7 +81,10 @@ export default function PurchaseForm() {
                 />
             </div>
             <div>
-                <label htmlFor="fulfillment">COMO RECEBER</label>
+                <label htmlFor="fulfillment">
+                    <CalendarDiamond className="field-diamond" />
+                    COMO RECEBER
+                </label>
                 <select
                     id="fulfillment"
                     name="fulfillment"
@@ -81,7 +97,10 @@ export default function PurchaseForm() {
             </div>
             {fulfillment === "pickup" ? (
                 <div>
-                    <label htmlFor="pickup">PONTO DE RETIRADA</label>
+                    <label htmlFor="pickup">
+                        <CalendarDiamond className="field-diamond" />
+                        PONTO DE RETIRADA
+                    </label>
                     <select id="pickup" name="pickup" required defaultValue="">
                         <option value="">Escolha um ponto</option>
                         {pickupPoints.map((p) => (
@@ -94,7 +113,10 @@ export default function PurchaseForm() {
                 </div>
             ) : (
                 <div className="purchase-address">
-                    <label htmlFor="address">ENDEREÇO DE ENTREGA</label>
+                    <label htmlFor="address">
+                        <CalendarDiamond className="field-diamond" />
+                        ENDEREÇO DE ENTREGA
+                    </label>
                     <textarea
                         id="address"
                         name="address"
@@ -109,7 +131,10 @@ export default function PurchaseForm() {
                 </div>
             )}
             <fieldset className="methods">
-                <legend>FORMA DE PAGAMENTO</legend>
+                <legend>
+                    <CalendarDiamond className="field-diamond" />
+                    FORMA DE PAGAMENTO
+                </legend>
                 <div>
                     <label>
                         <input
