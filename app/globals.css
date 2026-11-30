@@ -717,6 +717,33 @@ select:focus-visible {
     padding: 20px;
     background: #fffdf8;
 }
+.order-card {
+    padding: clamp(20px, 4vw, 48px);
+    margin-bottom: 24px;
+}
+#orders-title {
+    margin: 0 0 24px;
+    font-size: clamp(30px, 5vw, 58px);
+}
+.order-card h2 {
+    margin: 0 0 20px;
+    font-size: clamp(22px, 3vw, 36px);
+    overflow-wrap: anywhere;
+}
+.order-card-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 20px 28px;
+}
+.order-card-details dt {
+    color: var(--muted);
+    font-size: 12px;
+}
+.order-card-details dd {
+    margin: 4px 0 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
 .panel h3 {
     margin: 0 0 20px;
     font-size: 14px;
