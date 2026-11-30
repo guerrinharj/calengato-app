@@ -117,9 +117,10 @@ header {
     padding-top: 24px;
 }
 .home {
-    --title-size: clamp(22px, 2.8vw, 36px);
+    --logo-width: clamp(164px, 25vw, 306px);
+    --logo-height: calc(var(--logo-width) / 8);
     --title-bottom: max(12px, env(safe-area-inset-bottom));
-    --title-height: calc(var(--title-size) + 8px + var(--title-bottom));
+    --title-height: calc(var(--logo-height) + 8px + var(--title-bottom));
     isolation: isolate;
     background: var(--paper);
 }
@@ -194,7 +195,7 @@ header {
     .home :is(.controls, .groups, .purchase-form) > :nth-child(even) {
         --parallax-distance: 24px;
     }
-    .home-title {
+    .calendar-logo {
         animation: title-sway 5.5s ease-in-out infinite alternate;
     }
 }
@@ -214,15 +215,46 @@ header {
     z-index: 10;
     margin: 0;
     padding: 8px 0 var(--title-bottom);
-    font: italic var(--title-size)/1 var(--serif);
-    letter-spacing: -0.085em;
     pointer-events: none;
     color: white;
-    text-shadow:
-        1px 1px #b0ada4,
-        2px 2px #918e85;
-    transform-origin: center bottom;
     mix-blend-mode: difference;
+}
+.calendar-logo {
+    display: block;
+    position: relative;
+    width: var(--logo-width);
+    height: var(--logo-height);
+    transform: perspective(520px) rotateY(-9deg);
+    transform-origin: center bottom;
+    transform-style: preserve-3d;
+}
+.calendar-logo__layer {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+.calendar-logo__layer--back {
+    color: #a29e94;
+    transform: translateZ(-5px);
+}
+.calendar-logo__layer--middle {
+    color: #cbc6bb;
+    transform: translateZ(-2.5px);
+}
+.calendar-logo__letter {
+    position: relative;
+    display: grid;
+    place-items: center;
+    font: italic calc(var(--logo-height) * 0.3)/1 var(--serif);
+}
+.calendar-logo__diamond {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 112.5%;
+    max-width: none;
+    translate: -50% 0;
 }
 .calendar-corner {
     position: fixed;
@@ -928,4 +960,16 @@ td button {
 .form button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+@media (any-pointer: fine) {
+    .home {
+        --calendar-cursor: var(--calendar-cursor-outline);
+    }
+    .home:active {
+        --calendar-cursor: var(--calendar-cursor-filled);
+    }
+    .home,
+    .home :where(*) {
+        cursor: var(--calendar-cursor) !important;
+    }
 }

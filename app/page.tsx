@@ -1,4 +1,5 @@
-import CalendarCorners from "@/components/calendar-corners";
+import CalendarCorners, { calendarCursorStyle } from "@/components/calendar-corners";
+import CalendarLogo from "@/components/calendar-logo";
 import CalendarPhotos from "@/components/calendar-photos";
 import CalendarViewer from "@/components/calendar-viewer";
 import HomeParallax from "@/components/home-parallax";
@@ -7,11 +8,11 @@ import { campaign, money } from "@/lib/campaign";
 
 export default function Home() {
     return (
-        <main className="home">
+        <main className="home" style={calendarCursorStyle}>
             <HomeParallax />
             <CalendarCorners />
             <section className="hero">
-                <h1 className="home-title">Calengato</h1>
+                <CalendarLogo />
                 <CalendarPhotos section="hero" />
                 <CalendarViewer />
             </section>

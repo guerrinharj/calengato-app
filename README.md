@@ -13,6 +13,8 @@ npm run dev
 
 Acesse http://localhost:3000. Para checar: `npm run typecheck` e `npm run build`.
 
+Para preparar a conexão com o Supabase, copie `.env.example` para `.env.local` e preencha `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` com os dados públicos do projeto. Use `DATABASE_URL` apenas quando precisar de uma conexão direta ao Postgres. O Git ignora `.env.local`.
+
 ## O que existe
 
 - Miados ligados por padrão na página inicial. Após o primeiro clique, toque ou tecla liberar o áudio no navegador, passe o cursor sobre uma foto para ouvir seu clipe. Use **Silenciar miados** para desligar. As gravações e as licenças estão nos [créditos de áudio](public/assets/meows/creditos.txt).
