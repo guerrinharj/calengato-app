@@ -352,19 +352,16 @@ function FlatFallback({ page }: { page: number }) {
 }
 export default function CalendarScene({
     page,
-    reset,
     onNext,
     onPrevious,
 }: {
     page: number;
-    reset: number;
     onNext: () => void;
     onPrevious: () => void;
 }) {
     return (
         <SceneBoundary fallback={<FlatFallback page={page} />}>
             <Canvas
-                key={reset}
                 className="calendar-canvas"
                 camera={{ position: [0, 0, CAMERA_DISTANCE], fov: CAMERA_FOV }}
                 dpr={[1, 1.7]}

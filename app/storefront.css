@@ -50,7 +50,7 @@
 .storefront .viewer {
     position: relative;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     min-width: 0;
     margin-inline: auto;
 }
@@ -77,33 +77,6 @@
 .storefront .stage canvas {
     display: block;
     filter: drop-shadow(0 1px 5px #00000019);
-}
-
-.storefront .controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    color: #505050;
-    font-size: 11px;
-}
-
-.storefront .controls :is(button, select) {
-    min-height: 32px;
-    min-width: 30px;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    padding: 0 4px;
-    background: transparent;
-}
-
-.storefront .controls :is(button, select):hover:not(:disabled) {
-    border-color: #d5d5d5;
-}
-
-.storefront .controls button:disabled {
-    opacity: 0.45;
-    cursor: default;
 }
 
 .scene-loading,
