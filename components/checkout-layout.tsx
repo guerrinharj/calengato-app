@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import PurchaseForm from "./purchase-form";
+import TestPayment from "./test-payment";
 
 export default function CheckoutLayout({
     children,
     entryRef,
     onBack,
+    testPayment,
 }: {
     children: ReactNode;
     entryRef: (element: HTMLHeadingElement | null) => void;
     onBack: () => void;
+    testPayment?: { publicKey: string; amount: number };
 }) {
     return (
         <div className="checkout">
@@ -17,7 +20,7 @@ export default function CheckoutLayout({
                     <h1 id="checkout-title" ref={entryRef} tabIndex={-1}>Compra</h1>
                     <button type="button" onClick={onBack}>Voltar</button>
                 </div>
-                <PurchaseForm />
+                {testPayment ? <TestPayment {...testPayment} /> : <PurchaseForm />}
             </section>
             <section className="checkout-preview" aria-label="Prévia do calendário">
                 {children}

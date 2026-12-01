@@ -5,7 +5,11 @@ import CalendarViewer from "./calendar-viewer";
 import CheckoutLayout from "./checkout-layout";
 import LandingPage from "./landing-page";
 
-export default function Storefront() {
+export default function Storefront({
+    testPayment,
+}: {
+    testPayment?: { publicKey: string; amount: number };
+}) {
     const [checkout, setCheckout] = useState(false);
     const [page, setPage] = useState(1);
     const muted = useRef(false);
@@ -28,7 +32,7 @@ export default function Storefront() {
     return (
         <main className="storefront">
             {checkout ? (
-                <CheckoutLayout onBack={() => changeView(false)} entryRef={focusEntry}>
+                <CheckoutLayout testPayment={testPayment} onBack={() => changeView(false)} entryRef={focusEntry}>
                     {calendar}
                 </CheckoutLayout>
             ) : (

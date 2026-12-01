@@ -30,6 +30,12 @@ Use `DATABASE_URL` apenas quando precisar de uma conexão direta ao Postgres. O 
 
 O vínculo prepara a conta recebedora. A renovação dos tokens, a integração de cartão e Pix com os pedidos e a confirmação via webhook ainda são etapas da integração de cobrança. O checkout público segue demonstrativo.
 
+### Testar Pix e cartão por R$ 1,00
+
+Abra a aplicação Calengato em Mercado Pago Developers e copie a Public Key e o Access Token de **Teste** do Checkout Bricks. O teste isolado aceita credenciais com prefixo `TEST-`. Em `.env.local` ou no ambiente **Preview** da Vercel, configure `MERCADO_PAGO_TEST_ENABLED=true`, `MERCADO_PAGO_TEST_PUBLIC_KEY` e `MERCADO_PAGO_TEST_ACCESS_TOKEN`. Use `npm run dev` localmente ou publique uma Preview.
+
+Ao clicar em **Comprar**, o ambiente de teste apresenta um calendário de R$ 1,00 e o formulário oficial do Mercado Pago. Use um cartão de teste divulgado pelo Mercado Pago ou selecione Pix para solicitar o QR Code. O teste isolado não gera pedidos da campanha, não movimenta estoque e não usa a autorização da titular. O modo de teste fica indisponível na produção.
+
 ### Pedidos no painel
 
 Aplique a migração em `supabase/migrations/` no banco do projeto. Para autorizar a leitura dos pedidos, execute no SQL Editor como administrador do banco, substituindo o UUID abaixo pelo da conta já presente em `SUPABASE_ADMIN_USER_IDS`:
