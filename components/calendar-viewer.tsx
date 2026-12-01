@@ -17,21 +17,17 @@ export default function CalendarViewer({
     const nextPage = useCallback(() => {
         setPage((current) => Math.min(current + 1, months.length - 1));
     }, [setPage]);
+    const previousPage = useCallback(() => {
+        setPage((current) => Math.max(current - 1, 0));
+    }, [setPage]);
     return (
         <>
             <div className="viewer">
-                <div className="stage three-stage">
-                    <CalendarScene
-                        page={page}
-                        reset={reset}
-                        onNext={nextPage}
-                    />
-                </div>
                 <div className="controls">
                     <button
                         aria-label="Anterior"
                         disabled={page === 0}
-                        onClick={() => setPage((p) => p - 1)}
+                        onClick={previousPage}
                     >
                         ←
                     </button>
@@ -59,6 +55,14 @@ export default function CalendarViewer({
                     >
                         ↺ Vista inicial
                     </button>
+                </div>
+                <div className="stage three-stage">
+                    <CalendarScene
+                        page={page}
+                        reset={reset}
+                        onNext={nextPage}
+                        onPrevious={previousPage}
+                    />
                 </div>
             </div>
             <noscript>

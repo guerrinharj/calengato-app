@@ -33,33 +33,52 @@ function Sheet({
     texture,
     back,
     y,
-    onNext,
+    onTurn,
+    upperCorner = false,
 }: {
     texture: THREE.Texture;
     back: THREE.Texture;
     y: number;
-    onNext?: () => void;
+    onTurn?: () => void;
+    upperCorner?: boolean;
 }) {
     const frontGeometry = useRef<THREE.PlaneGeometry>(null);
     const backGeometry = useRef<THREE.PlaneGeometry>(null);
     const hovered = useRef(false);
     const lift = useRef(0);
+    const reducedMotion = useRef(false);
     const canvas = useThree((state) => state.gl.domElement);
 
     useEffect(() => {
+        const preference = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        );
+        const syncPreference = () => {
+            reducedMotion.current = preference.matches;
+        };
+        syncPreference();
+        preference.addEventListener("change", syncPreference);
         return () => {
+            preference.removeEventListener("change", syncPreference);
             hovered.current = false;
             canvas.style.cursor = "";
         };
-    }, [canvas, onNext]);
+    }, [canvas, onTurn]);
 
     function isCorner(event: ThreeEvent<PointerEvent | MouseEvent>) {
-        return event.uv && event.uv.x > 0.72 && event.uv.y < 0.28;
+        return (
+            event.uv &&
+            event.uv.x > 0.72 &&
+            (upperCorner ? event.uv.y > 0.72 : event.uv.y < 0.28)
+        );
     }
 
     useFrame((_, delta) => {
-        const target = onNext && hovered.current ? 1 : 0;
-        const next = THREE.MathUtils.damp(lift.current, target, 12, delta);
+        const animate = !reducedMotion.current && lift.current > 0;
+        const target = onTurn ? (animate && hovered.current ? 1 : 0.4) : 0;
+        const next = animate && onTurn
+            ? THREE.MathUtils.damp(lift.current, target, 12, delta)
+            : target;
         const amount = Math.abs(next - target) < 0.001 ? target : next;
         if (amount === lift.current) return;
         lift.current = amount;
@@ -73,7 +92,8 @@ function Sheet({
             for (let i = 0; i < positions.count; i++) {
                 const x = (side * positions.getX(i)) / W + 0.5;
                 const y = positions.getY(i) / H + 0.5;
-                const corner = THREE.MathUtils.smoothstep(x - y, 0.55, 1);
+                const distance = upperCorner ? 1 - y : y;
+                const corner = THREE.MathUtils.smoothstep(x - distance, 0.55, 1);
                 positions.setZ(i, side * amount * corner * 0.55);
             }
             positions.needsUpdate = true;
@@ -84,25 +104,23 @@ function Sheet({
         <group position={[0, y, 0.025]}>
             <mesh
                 onPointerMove={(event) => {
-                    if (!onNext) return;
+                    if (!onTurn) return;
                     event.stopPropagation();
                     const canTurn = event.buttons === 0 && isCorner(event);
                     canvas.style.cursor = canTurn ? "pointer" : "";
                     hovered.current =
                         !!canTurn &&
-                        event.pointerType !== "touch" &&
-                        !window.matchMedia("(prefers-reduced-motion: reduce)")
-                            .matches;
+                        event.pointerType !== "touch";
                 }}
                 onPointerOut={() => {
-                    if (!onNext) return;
+                    if (!onTurn) return;
                     hovered.current = false;
                     canvas.style.cursor = "";
                 }}
                 onClick={(event) => {
-                    if (onNext && isCorner(event) && event.delta <= 4) {
+                    if (onTurn && isCorner(event) && event.delta <= 4) {
                         event.stopPropagation();
-                        onNext();
+                        onTurn();
                     }
                 }}
             >
@@ -188,7 +206,15 @@ function Flip({
         </group>
     );
 }
-function Calendar({ page, onNext }: { page: number; onNext: () => void }) {
+function Calendar({
+    page,
+    onNext,
+    onPrevious,
+}: {
+    page: number;
+    onNext: () => void;
+    onPrevious: () => void;
+}) {
     const { width, height } = useThree((state) => state.size);
     const textures = useTexture(sources);
     useEffect(() => {
@@ -231,6 +257,8 @@ function Calendar({ page, onNext }: { page: number; onNext: () => void }) {
     const reverse = !!transition && transition.to < transition.from;
     const nextPage =
         !transition && shown === page && shown < 13 ? onNext : undefined;
+    const previousPage =
+        !transition && shown === page && shown > 0 ? onPrevious : undefined;
     const visibleHeight = 2 * CAMERA_DISTANCE * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
     const fit = Math.min(
         (visibleHeight * width * 0.885) / (Math.max(1, height) * W),
@@ -246,7 +274,8 @@ function Calendar({ page, onNext }: { page: number; onNext: () => void }) {
                 texture={textures[transition && reverse ? next[0] : top]}
                 back={textures[shown === 13 ? 25 : 24]}
                 y={open ? H / 2 : 0}
-                onNext={open ? undefined : nextPage}
+                onTurn={shown === 0 ? nextPage : previousPage}
+                upperCorner={shown !== 0}
             />
             {open && (
                 <>
@@ -260,7 +289,7 @@ function Calendar({ page, onNext }: { page: number; onNext: () => void }) {
                         }
                         back={textures[25]}
                         y={-H / 2}
-                        onNext={nextPage}
+                        onTurn={nextPage}
                     />
                 </>
             )}
@@ -325,10 +354,12 @@ export default function CalendarScene({
     page,
     reset,
     onNext,
+    onPrevious,
 }: {
     page: number;
     reset: number;
     onNext: () => void;
+    onPrevious: () => void;
 }) {
     return (
         <SceneBoundary fallback={<FlatFallback page={page} />}>
@@ -344,7 +375,11 @@ export default function CalendarScene({
                 <directionalLight position={[4, 6, 5]} intensity={2} />
                 <directionalLight position={[-5, 1, -2]} intensity={0.6} />
                 <Suspense fallback={null}>
-                    <Calendar page={page} onNext={onNext} />
+                    <Calendar
+                        page={page}
+                        onNext={onNext}
+                        onPrevious={onPrevious}
+                    />
                 </Suspense>
                 <OrbitControls
                     enablePan={false}
