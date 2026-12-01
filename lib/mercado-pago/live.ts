@@ -44,7 +44,14 @@ export async function mercadoPagoPayment(session: MercadoPagoSession, path: stri
         signal: AbortSignal.timeout(10000),
         redirect: "error",
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+        const rejection = await response.json().catch(() => null);
+        const cause = rejection?.cause?.[0]?.code;
+        const code = /^[0-9]{2,6}$/.test(String(cause)) ? String(cause) : undefined;
+        // Do not log the provider body. It can contain buyer data.
+        console.warn("Mercado Pago recusou a requisição", { status: response.status, code });
+        return null;
+    }
     return response.json();
 }
 

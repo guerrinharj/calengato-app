@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { money } from "@/lib/campaign";
 
 type PaymentResult = { status: string; qrCode?: string; qrImage?: string };
@@ -37,14 +37,16 @@ export default function TestPayment({
     preferredMethod?: "pix" | "card";
     onBack?: () => void;
 }) {
+    const directPix = !!orderId && preferredMethod === "pix";
+    const [pixSubmitting, setPixSubmitting] = useState(false);
     const [sdkReady, setSdkReady] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(!directPix);
     const [error, setError] = useState("");
     const [result, setResult] = useState<PaymentResult | null>(null);
     const [run, setRun] = useState(0);
 
     useEffect(() => {
-        if (!sdkReady || !window.MercadoPago) return;
+        if (directPix || !sdkReady || !window.MercadoPago) return;
         let active = true;
         let controller: BrickController | undefined;
         let attempt = "";
@@ -60,7 +62,7 @@ export default function TestPayment({
             } },
             callbacks: {
                 onReady: () => { if (active) setLoading(false); },
-                onError: () => { if (active) setError("Não foi possível carregar o formulário do Mercado Pago."); },
+                onError: () => { if (active) setError((message) => message || "O Mercado Pago encontrou um problema no formulário."); },
                 async onSubmit({ formData }) {
                     if (!active) return;
                     const data = JSON.stringify(formData);
@@ -74,7 +76,7 @@ export default function TestPayment({
                             body: JSON.stringify(orderId ? { action: "pay", id: orderId, data: formData } : { attempt, formData }),
                         });
                         const payload = await response.json();
-                        if (!response.ok) throw new Error(payload.error);
+                        if (!response.ok) throw new Error(payload.error || "Não foi possível enviar o pagamento.");
                         if (active) setResult(payload);
                     } catch (cause) {
                         if (active) setError(cause instanceof Error ? cause.message : "O pagamento falhou.");
@@ -96,7 +98,38 @@ export default function TestPayment({
             active = false;
             controller?.unmount();
         };
-    }, [amount, publicKey, sdkReady, run, orderId, preferredMethod]);
+    }, [amount, publicKey, sdkReady, run, orderId, preferredMethod, directPix]);
+
+    async function submitPix(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!orderId || pixSubmitting) return;
+        const document = String(new FormData(event.currentTarget).get("document") ?? "").replace(/\D/g, "");
+        if (document.length !== 11 && document.length !== 14) {
+            setError("Informe um CPF de 11 dígitos ou um CNPJ de 14 dígitos.");
+            return;
+        }
+        setError("");
+        setPixSubmitting(true);
+        try {
+            const response = await fetch("/api/mercado-pago/checkout", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: "pay", id: orderId, data: {
+                        payment_method_id: "pix",
+                        payer: { identification: { type: document.length === 11 ? "CPF" : "CNPJ", number: document } },
+                    },
+                }),
+            });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || "Não foi possível gerar o Pix.");
+            setResult(payload);
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Não foi possível gerar o Pix.");
+        } finally {
+            setPixSubmitting(false);
+        }
+    }
 
     const waiting = result && ["pending", "in_process", "authorized", "in_mediation"].includes(result.status);
 
@@ -130,15 +163,26 @@ export default function TestPayment({
 
     return (
         <div className="form purchase-form">
-            <Script src="https://sdk.mercadopago.com/js/v2"
+            {!directPix && <Script src="https://sdk.mercadopago.com/js/v2"
                 onReady={() => setSdkReady(true)}
-                onError={() => { setLoading(false); setError("SDK do Mercado Pago indisponível."); }} />
+                onError={() => { setLoading(false); setError("SDK do Mercado Pago indisponível."); }} />}
             <div className="total"><span>{orderId ? "Total do pedido" : "1 calendário · teste"}</span><strong>{money(amount)}</strong></div>
             {!orderId && <p className="note">Ambiente de teste. Use os dados de teste do Mercado Pago.</p>}
             {onBack && !result && <button className="outline" type="button" onClick={onBack}>Voltar ao formulário</button>}
             {loading && !error && <p role="status">Carregando pagamento…</p>}
             {error && <p role="alert">{error}</p>}
-            <div id={brickId} hidden={!!result} />
+            {!directPix && <div id={brickId} hidden={!!result} />}
+            {directPix && !result && (
+                <form className="form" onSubmit={submitPix}>
+                    <div>
+                        <label htmlFor="pix-document">CPF ou CNPJ do pagador</label>
+                        <input id="pix-document" name="document" inputMode="numeric" maxLength={18} required />
+                    </div>
+                    <button className="purchase-submit" type="submit" disabled={pixSubmitting}>
+                        {pixSubmitting ? "Gerando Pix…" : "Gerar QR Code Pix"}
+                    </button>
+                </form>
+            )}
             {result && (
                 <div className="payment-details">
                     <p role="status">

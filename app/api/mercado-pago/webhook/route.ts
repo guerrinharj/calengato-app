@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     }
 
     const notice = await request.json().catch(() => null);
-    if (notice?.type !== "payment") return new NextResponse(null, { status: 204 });
+    if (notice?.type !== "payment") return new NextResponse(null, { status: 200 });
     try {
         const session = await paymentSession();
         if (!session) return new NextResponse(null, { status: 503 });
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
         if (!payment) return new NextResponse(null, { status: 502 });
         if (String(payment.id) !== id) return new NextResponse(null, { status: 502 });
         await reconcilePayment(session, payment);
-        return new NextResponse(null, { status: 204 });
+        return new NextResponse(null, { status: 200 });
     } catch {
         return new NextResponse(null, { status: 502 });
     }

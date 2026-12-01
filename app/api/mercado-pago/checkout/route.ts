@@ -64,7 +64,7 @@ async function reserve(request: NextRequest, session: MercadoPagoSession, input:
 
 async function pay(session: MercadoPagoSession, input: Record<string, unknown>, id: string) {
     const { data: order, error } = await session.config.supabase.from("orders")
-        .select("total_cents,unit_price_cents,buyer_email,payment_status,reservation_expires_at,mercado_pago_id")
+        .select("total_cents,unit_price_cents,buyer_name,buyer_email,payment_status,reservation_expires_at,mercado_pago_id")
         .eq("id", id).maybeSingle();
     if (error) throw new Error("Falha na consulta de pedido");
     const productionTest = order?.unit_price_cents === liveTestPriceCents;
@@ -86,12 +86,16 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
     }
     const token = clean(input.token, 256);
     const issuer = String(input.issuer_id ?? "");
-    if (!/^[a-z0-9_-]+$/.test(method) || !["CPF", "CNPJ"].includes(String(identifier?.type)) ||
-        document.length !== (identifier?.type === "CPF" ? 11 : 14) ||
-        (!pix && (!token || Number(input.installments) !== 1))) {
-        return fail("Confira os dados de pagamento.", 400);
+    if (!/^[a-z0-9_-]+$/.test(method)) return fail("Selecione um meio de pagamento.", 400);
+    if (!["CPF", "CNPJ"].includes(String(identifier?.type)) ||
+        document.length !== (identifier?.type === "CPF" ? 11 : 14)) {
+        return fail("Informe um CPF de 11 dígitos ou um CNPJ de 14 dígitos para o pagamento.", 400);
+    }
+    if (!pix && (!token || Number(input.installments) !== 1)) {
+        return fail("Confira os dados do cartão e selecione pagamento à vista.", 400);
     }
 
+    const [firstName, ...otherNames] = order.buyer_name.trim().split(/\s+/);
     const payment = order.mercado_pago_id
         ? await mercadoPagoPayment(session, `/${order.mercado_pago_id}`)
         : await mercadoPagoPayment(session, "", {
@@ -102,7 +106,11 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
                 description: productionTest ? "Calengato 2027 — teste administrativo" : "Calengato 2027",
                 payment_method_id: method,
                 external_reference: id,
-                payer: { email: order.buyer_email, identification: { type: identifier?.type, number: document } },
+                payer: {
+                    email: order.buyer_email,
+                    ...(pix && { first_name: firstName, last_name: otherNames.join(" ") || undefined }),
+                    identification: { type: identifier?.type, number: document },
+                },
                 ...(pix ? { date_of_expiration: new Date(pixExpiration).toISOString() }
                     : { token, installments: 1, issuer_id: /^\d{1,16}$/.test(issuer) ? issuer : undefined }),
             }),
@@ -122,6 +130,9 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
     const qr = payment.payment_method_id === "pix" && payment.status === "pending" &&
         typeof transaction?.qr_code === "string" &&
         typeof transaction?.qr_code_base64 === "string" && /^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(transaction.qr_code_base64);
+    if (pix && payment.status === "pending" && !qr) {
+        return fail("O Mercado Pago ainda não retornou o QR Code. Tente gerar novamente neste pedido.", 502);
+    }
     return NextResponse.json({
         status: payment.status,
         ...(qr && { qrCode: transaction.qr_code, qrImage: transaction.qr_code_base64 }),
