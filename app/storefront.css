@@ -1,0 +1,404 @@
+.storefront {
+    min-height: 100svh;
+    background: #fff;
+    color: #111;
+    font: 400 14px/1.25 Arial, Helvetica, sans-serif;
+}
+
+.landing {
+    position: relative;
+    isolation: isolate;
+    min-height: 111.82vw;
+    padding-top: 4.55vw;
+    text-align: center;
+}
+
+.calendar-photos {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+}
+
+.calendar-photo {
+    position: absolute;
+    top: var(--photo-y);
+    left: var(--photo-x);
+    width: 30vw;
+    height: auto;
+    translate: -50% -50%;
+    mask-image: radial-gradient(ellipse 44% 37% at center, #000 84%, transparent 103%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .calendar-photo {
+        transform: translateY(calc(var(--scroll-offset, 0) * 10px));
+    }
+}
+
+.meow-toggle {
+    position: fixed;
+    z-index: 3;
+    top: max(1.8vw, env(safe-area-inset-top));
+    right: max(3vw, env(safe-area-inset-right));
+    min-height: 32px;
+    padding: 4px;
+    font: italic 500 clamp(14px, 1.4vw, 28px)/1 var(--serif);
+}
+
+.storefront .viewer {
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-width: 0;
+    margin-inline: auto;
+}
+
+.landing .viewer {
+    width: min(100%, max(34vw, 272px));
+    height: min(49vw, calc(46vw + 34px));
+}
+
+.storefront .stage {
+    min-height: 0;
+    cursor: grab;
+}
+
+.storefront .stage:active {
+    cursor: grabbing;
+}
+
+/* OrbitControls writes touch-action inline on the R3F event wrapper. */
+.storefront .calendar-canvas {
+    touch-action: pan-y !important;
+}
+
+.storefront .stage canvas {
+    display: block;
+    filter: drop-shadow(0 1px 5px #00000019);
+}
+
+.storefront .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: #505050;
+    font-size: 11px;
+}
+
+.storefront .controls :is(button, select) {
+    min-height: 32px;
+    min-width: 30px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 0 4px;
+    background: transparent;
+}
+
+.storefront .controls :is(button, select):hover:not(:disabled) {
+    border-color: #d5d5d5;
+}
+
+.storefront .controls button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.scene-loading,
+.flat-fallback {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    text-align: center;
+}
+
+.flat-fallback img {
+    max-width: 88.5%;
+    max-height: 45%;
+    object-fit: contain;
+    box-shadow: 0 1px 6px #0002;
+}
+
+.flat-fallback span {
+    margin-top: 4px;
+}
+
+.noscript-calendar {
+    width: min(30vw, 100%);
+    margin-inline: auto;
+}
+
+.landing-copy {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    margin: calc(72.7vw - 4.55vw - min(49vw, calc(46vw + 34px))) auto 0;
+    padding-inline: 8px;
+    font-size: clamp(12px, 1.24vw, 26px);
+}
+
+.landing-buy {
+    min-width: max(96px, 10vw);
+    min-height: max(24px, 2.15vw);
+    border: 1px solid #555;
+    border-radius: 7px;
+    background: #fff;
+    padding: 1px 12px;
+}
+
+.landing-buy:hover,
+.project-description a:hover {
+    color: #444;
+}
+
+.project-description a:hover {
+    text-decoration: underline;
+}
+
+.project-description p {
+    margin: 1.9vw 0 1.45vw;
+}
+
+.project-description ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.checkout {
+    display: grid;
+    grid-template-columns: 30.8% minmax(0, 1fr);
+    min-height: 100svh;
+    padding: 1.8vw;
+}
+
+.checkout-form {
+    min-width: 0;
+    padding: 1.3vw 3.5vw 1.5vw 1.15vw;
+}
+
+.checkout-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.checkout-heading h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.checkout-heading button {
+    color: #344352;
+    text-decoration: underline;
+    min-height: 24px;
+}
+
+.checkout-preview {
+    position: sticky;
+    top: 1.8vw;
+    align-self: start;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-width: 0;
+    height: max(490px, calc(100svh - 3.6vw));
+    border-radius: clamp(12px, 1.35vw, 26px);
+    background: #f2f2f2;
+}
+
+.checkout-preview .viewer {
+    width: 67%;
+    height: 100%;
+    padding-top: 32px;
+}
+
+.purchase-form {
+    gap: clamp(14px, 1.7vw, 32px);
+}
+
+.purchase-form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.purchase-form legend {
+    margin-bottom: 7px;
+    padding: 0;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.purchase-form label {
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.purchase-form :is(input:not([type="radio"]), select, textarea) {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    height: auto;
+    padding: 5px 8px;
+    border: 1px solid #d8d8d8;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.purchase-form textarea {
+    min-height: 70px;
+    resize: vertical;
+}
+
+.purchase-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+#name + .purchase-fields,
+.purchase-destination {
+    margin-top: 9px;
+}
+
+.purchase-form .qty {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid #d8d8d8;
+    border-radius: 6px;
+}
+
+.purchase-form .qty button {
+    width: 34px;
+    height: 34px;
+}
+
+.purchase-form output {
+    min-width: 26px;
+    text-align: center;
+}
+
+.purchase-form .methods label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    margin: 0;
+    padding: 5px 8px;
+    border: 1px solid #d8d8d8;
+    border-radius: 6px;
+}
+
+.purchase-form .methods label:has(:checked) {
+    border-color: #536170;
+    background: #f3f5f7;
+}
+
+.purchase-form .methods input {
+    width: auto;
+    height: auto;
+    accent-color: #1c2937;
+}
+
+.purchase-form .total {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.purchase-form .note {
+    margin: 5px 0;
+    color: #595959;
+}
+
+.purchase-submit {
+    width: 100%;
+    min-height: 38px;
+    margin-top: 9px;
+    border-radius: 6px;
+    color: #fff;
+    background: #1c2937;
+    font-weight: 700;
+}
+
+.purchase-submit:hover {
+    background: #344352;
+}
+
+@media (max-width: 700px) {
+    .landing {
+        min-height: max(840px, 100svh);
+        padding-top: 74px;
+        padding-bottom: 130px;
+    }
+
+    .landing .viewer {
+        width: min(72vw, 340px);
+        height: min(95vw, 450px);
+    }
+
+    .calendar-photo {
+        width: 37vw;
+    }
+
+    .calendar-photo:is([data-meow="19"], [data-meow="11"]) {
+        width: 27vw;
+    }
+
+    .calendar-photo[data-meow="19"] { left: 3%; }
+    .calendar-photo[data-meow="11"] { left: 97%; }
+    .calendar-photo:is([data-meow="5"], [data-meow="13"]) { top: 61%; width: 25vw; }
+    .calendar-photo[data-meow="5"] { left: 4%; }
+    .calendar-photo[data-meow="13"] { left: 96%; }
+
+    .landing-copy {
+        margin-top: clamp(64px, 17vw, 115px);
+        font-size: 13px;
+    }
+
+    .landing-buy {
+        min-height: 32px;
+    }
+
+    .project-description p {
+        margin: 20px 0 14px;
+    }
+
+    .checkout {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        padding: 10px;
+    }
+
+    .checkout-preview {
+        grid-row: 1;
+        position: static;
+        height: clamp(240px, 72vw, 360px);
+    }
+
+    .checkout-preview .viewer {
+        width: min(90%, 330px);
+        padding-top: 16px;
+    }
+
+    .checkout-form {
+        padding: 16px 8px 20px;
+    }
+
+    .purchase-form :is(input:not([type="radio"]), select, textarea) {
+        font-size: 16px;
+    }
+}

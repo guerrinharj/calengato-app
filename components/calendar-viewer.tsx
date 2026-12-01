@@ -1,17 +1,22 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
 import { art, months } from "@/lib/campaign";
 const CalendarScene = dynamic(() => import("./calendar-scene"), {
     ssr: false,
     loading: () => <div className="scene-loading">Carregando calendário…</div>,
 });
-export default function CalendarViewer() {
-    const [page, setPage] = useState(0);
+export default function CalendarViewer({
+    page,
+    setPage,
+}: {
+    page: number;
+    setPage: Dispatch<SetStateAction<number>>;
+}) {
     const [reset, setReset] = useState(0);
     const nextPage = useCallback(() => {
         setPage((current) => Math.min(current + 1, months.length - 1));
-    }, []);
+    }, [setPage]);
     return (
         <>
             <div className="viewer">
@@ -43,7 +48,7 @@ export default function CalendarViewer() {
                     </select>
                     <button
                         aria-label="Próximo"
-                        disabled={page === 13}
+                        disabled={page === months.length - 1}
                         onClick={nextPage}
                     >
                         →
@@ -57,7 +62,10 @@ export default function CalendarViewer() {
                 </div>
             </div>
             <noscript>
-                <img src={art(26)} alt="Capa do calendário" width="400" />
+                <div className="noscript-calendar">
+                    <img src={art(1)} alt="Fotografia de janeiro" />
+                    <img src={art(2)} alt="Datas de janeiro" />
+                </div>
             </noscript>
         </>
     );

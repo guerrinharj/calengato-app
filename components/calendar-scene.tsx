@@ -5,7 +5,7 @@ import {
     useThree,
     type ThreeEvent,
 } from "@react-three/fiber";
-import { OrbitControls, useTexture, ContactShadows } from "@react-three/drei";
+import { OrbitControls, useTexture } from "@react-three/drei";
 import {
     Component,
     Suspense,
@@ -19,6 +19,8 @@ import * as THREE from "three";
 import { art } from "@/lib/campaign";
 const W = 3.3,
     H = (W * 685) / 969;
+const CAMERA_DISTANCE = 8;
+const CAMERA_FOV = 34;
 const sources = Array.from({ length: 26 }, (_, i) => art(i + 1));
 function faces(p: number): [number, number] {
     return p === 0
@@ -229,9 +231,13 @@ function Calendar({ page, onNext }: { page: number; onNext: () => void }) {
     const reverse = !!transition && transition.to < transition.from;
     const nextPage =
         !transition && shown === page && shown < 13 ? onNext : undefined;
-    const fit = Math.min(1, width / Math.max(1, height * 0.96));
+    const visibleHeight = 2 * CAMERA_DISTANCE * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
+    const fit = Math.min(
+        (visibleHeight * width * 0.885) / (Math.max(1, height) * W),
+        (visibleHeight * 0.94) / (open ? 2 * H : H + 0.2),
+    );
     return (
-        <group scale={fit * (open ? 0.83 : 1)}>
+        <group scale={fit}>
             <mesh position={[0, open ? H / 2 : 0, -0.045]}>
                 <boxGeometry args={[W + 0.012, H + 0.012, 0.13]} />
                 <meshStandardMaterial color="#dedcd3" roughness={0.95} />
@@ -270,8 +276,8 @@ function Calendar({ page, onNext }: { page: number; onNext: () => void }) {
                 >
                     <torusGeometry args={[0.075, 0.012, 8, 20]} />
                     <meshStandardMaterial
-                        color="#24241f"
-                        metalness={0.35}
+                        color="#b9b9b9"
+                        metalness={0.15}
                         roughness={0.45}
                     />
                 </mesh>
@@ -328,9 +334,10 @@ export default function CalendarScene({
         <SceneBoundary fallback={<FlatFallback page={page} />}>
             <Canvas
                 key={reset}
-                camera={{ position: [-2.3, 1.5, 7.6], fov: 28 }}
+                className="calendar-canvas"
+                camera={{ position: [0, 0, CAMERA_DISTANCE], fov: CAMERA_FOV }}
                 dpr={[1, 1.7]}
-                gl={{ antialias: true }}
+                gl={{ alpha: true, antialias: true }}
                 fallback={<FlatFallback page={page} />}
             >
                 <ambientLight intensity={1.5} />
@@ -338,18 +345,11 @@ export default function CalendarScene({
                 <directionalLight position={[-5, 1, -2]} intensity={0.6} />
                 <Suspense fallback={null}>
                     <Calendar page={page} onNext={onNext} />
-                    <ContactShadows
-                        position={[0, -2.2, 0]}
-                        opacity={0.2}
-                        scale={9}
-                        blur={2.8}
-                        far={4}
-                    />
                 </Suspense>
                 <OrbitControls
                     enablePan={false}
                     enableZoom={false}
-                    enableDamping
+                    enableDamping={false}
                     rotateSpeed={0.65}
                     minPolarAngle={0.06}
                     maxPolarAngle={Math.PI - 0.06}

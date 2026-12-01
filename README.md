@@ -61,3 +61,7 @@ Mantenha a lista administrativa e os segredos de integração, como o token do M
 Use `npm run typecheck` e `npm run build` para verificar o código. Ao configurar o projeto Supabase, confira o login com uma conta autorizada e uma conta fora da lista, além do logout e do redirecionamento de `/admin` sem sessão.
 
 # calengato-app
+
+### Vitrine e compra
+
+A rota pública `/` alterna entre a composição editorial e o checkout. O calendário abre em janeiro, mantém o mês selecionado ao trocar de composição e usa um canvas WebGL por vez. O formulário continua em modo demonstrativo.

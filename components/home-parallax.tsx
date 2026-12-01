@@ -2,14 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const parallaxElements = [
-    ".stage",
-    ".controls > *",
-    ".project p",
-    ".groups > li",
-    "#comprar .section > :not(form)",
-    ".purchase-form > *",
-].join(", ");
 const photoSelector = ".calendar-photo[data-meow]";
 
 type MeowPlayer = {
@@ -19,16 +11,23 @@ type MeowPlayer = {
     playing?: AudioBufferSourceNode;
 };
 
-export default function HomeParallax() {
+export default function HomeParallax({
+    initiallyMuted,
+    onMuteChange,
+}: {
+    initiallyMuted: boolean;
+    onMuteChange: (muted: boolean) => void;
+}) {
     const button = useRef<HTMLButtonElement>(null);
     const audio = useRef<MeowPlayer | null>(null);
-    const soundEnabled = useRef(true);
-    const preparing = useRef(false);
-    const [sound, setSound] = useState<"off" | "loading" | "on" | "error">("on");
+    const soundEnabled = useRef(!initiallyMuted);
+    const preparing = useRef<symbol | null>(null);
+    const [sound, setSound] = useState<"off" | "loading" | "on" | "error">(initiallyMuted ? "off" : "on");
 
     const prepareSound = useCallback(async () => {
         if (preparing.current) return;
-        preparing.current = true;
+        const attempt = Symbol();
+        preparing.current = attempt;
         try {
             if (!audio.current) {
                 const context = new AudioContext();
@@ -58,12 +57,12 @@ export default function HomeParallax() {
             player.gain.gain.value = 0.12;
             setSound("on");
         } catch {
-            if (button.current && soundEnabled.current) {
+            if (preparing.current === attempt && button.current && soundEnabled.current) {
                 soundEnabled.current = false;
                 setSound("error");
             }
         } finally {
-            preparing.current = false;
+            if (preparing.current === attempt) preparing.current = null;
         }
     }, []);
 
@@ -76,9 +75,11 @@ export default function HomeParallax() {
                 player.playing?.stop();
                 player.playing = undefined;
             }
+            onMuteChange(true);
             setSound("off");
         } else {
             soundEnabled.current = true;
+            onMuteChange(false);
             setSound("loading");
             void prepareSound();
         }
@@ -108,31 +109,6 @@ export default function HomeParallax() {
             const target = Math.min(1, Math.max(-1, (-movement * 16) / (elapsed * 24)));
             if (movement && Math.sign(target) !== Math.sign(offset)) offset = 0;
             offset += (target - offset) * (1 - Math.exp(-elapsed / (movement ? 45 : 180)));
-
-            const center = window.innerHeight / 2;
-            const photoFocus = photos.map((photo) => {
-                const bounds = photo.getBoundingClientRect();
-                const distance = Math.abs(bounds.top + bounds.height / 2 - center);
-                const focus = Math.max(0, 1 - distance / Math.max(center, 1));
-                return { photo, focus: focus * focus * (3 - 2 * focus) };
-            });
-            const opacities = Array.from(
-                root.querySelectorAll<HTMLElement>(parallaxElements),
-                (element) => {
-                    const bounds = element.getBoundingClientRect();
-                    const distance = Math.abs(bounds.top + bounds.height / 2 - center);
-                    const progress = Math.min(1, distance / Math.max(center, 1));
-                    return { element, opacity: 0.65 + 0.35 * progress };
-                },
-            );
-
-            for (const { photo, focus } of photoFocus) {
-                photo.style.setProperty("--photo-focus", focus.toFixed(3));
-            }
-
-            for (const { element, opacity } of opacities) {
-                element.style.setProperty("--center-opacity", opacity.toFixed(3));
-            }
 
             if (!movement && Math.abs(offset) < 0.002) {
                 reset();
@@ -186,18 +162,14 @@ export default function HomeParallax() {
                 return;
             }
 
-            // The photos sit behind the calendar and form, so test their visible
-            // circles without putting an interactive layer over either component.
+            // Match the visible oval without intercepting the calendar controls.
             const photo = photos.find((image) => {
                 if (!image.complete || !image.naturalWidth) return false;
-                const focus = reducedMotion.matches ? 0.65 : Number(image.style.getPropertyValue("--photo-focus") || 0.45);
-                if (focus < 0.2) return false;
 
                 const { left, top, width, height } = image.getBoundingClientRect();
                 const x = event.clientX - left - width / 2;
                 const y = event.clientY - top - height / 2;
-                const radius = Math.hypot(width, height) * (0.34 + focus * 0.22) / 2;
-                return Math.abs(x) <= width / 2 && Math.abs(y) <= height / 2 && Math.hypot(x, y) <= radius;
+                return Math.hypot(x / (width * 0.44), y / (height * 0.37)) <= 1;
             });
             if (photo === hoveredPhoto) return;
             hoveredPhoto = photo;
@@ -238,6 +210,7 @@ export default function HomeParallax() {
             reset();
             const player = audio.current;
             audio.current = null;
+            preparing.current = null;
             if (player) void player.context.close();
         };
     }, [prepareSound]);
@@ -253,7 +226,7 @@ export default function HomeParallax() {
             {sound === "loading" && "Carregando miados…"}
             {sound === "error" && "Tentar ativar miados"}
             {sound === "off" && "Ativar miados"}
-            {sound === "on" && "Silenciar miados"}
+            {sound === "on" && "Silenciar miado"}
         </button>
     );
 }
