@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { campaign, money, pickupPoints } from "@/lib/campaign";
 
 type ShippingQuote = { city: string; state: string; shippingCents: number | null };
-type ShippingResult = { cep: string; attempt: number } & (ShippingQuote | { error: string });
+type ShippingResult = { cep: string; attempt: number; quantity: number } &
+    ((ShippingQuote & { error?: string }) | { error: string });
 
 export default function PurchaseForm() {
     const [quantity, setQuantity] = useState(1);
@@ -18,23 +19,25 @@ export default function PurchaseForm() {
     const cep = postalCode.replace("-", "");
     const isDelivery = fulfillment === "delivery";
     const shouldQuote = isDelivery && /^\d{8}$/.test(cep);
-    const result = shouldQuote && shippingResult?.cep === cep && shippingResult.attempt === attempt
+    const result = shouldQuote && shippingResult?.cep === cep && shippingResult.attempt === attempt && shippingResult.quantity === quantity
         ? shippingResult : null;
     const quote = result && "city" in result ? result : null;
     const shippingError = result && "error" in result ? result.error : null;
     const calendarTotal = quantity * campaign.price;
+    const shippingCents = isDelivery ? quote?.shippingCents ?? null : 0;
+    const total = shippingCents === null ? calendarTotal : calendarTotal + shippingCents / 100;
 
     useEffect(() => {
         if (!shouldQuote) return;
         const controller = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
-                const response = await fetch(`/api/frete?cep=${cep}`, { signal: controller.signal });
+                const response = await fetch(`/api/frete?cep=${cep}&quantidade=${quantity}`, { signal: controller.signal });
                 const data = await response.json();
-                if (!controller.signal.aborted) setShippingResult({ ...data, cep, attempt });
+                if (!controller.signal.aborted) setShippingResult({ ...data, cep, attempt, quantity });
             } catch {
                 if (!controller.signal.aborted) {
-                    setShippingResult({ cep, attempt, error: "Não foi possível consultar o CEP. Tente novamente." });
+                    setShippingResult({ cep, attempt, quantity, error: "Não foi possível consultar o CEP. Tente novamente." });
                 }
             }
         }, 300);
@@ -42,7 +45,7 @@ export default function PurchaseForm() {
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [shouldQuote, cep, attempt]);
+    }, [shouldQuote, cep, attempt, quantity]);
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -136,7 +139,7 @@ export default function PurchaseForm() {
                             {shouldQuote && !result && "Consultando frete…"}
                             {shippingError}
                             {quote?.shippingCents === 0 && "Frete cortesia para o município do Rio de Janeiro."}
-                            {quote?.shippingCents === null && "Ainda não temos tarifa configurada para este destino."}
+                            {quote?.shippingCents === null && !shippingError && "Ainda não temos tarifa configurada para este destino."}
                         </p>
                         {shippingError && (
                             <button className="outline" type="button" onClick={() => setAttempt((value) => value + 1)}>
@@ -170,14 +173,14 @@ export default function PurchaseForm() {
             </fieldset>
             <div>
                 <div className="total">
-                    <span>{isDelivery && quote?.shippingCents !== 0 ? "Subtotal dos calendários" : "Total"}</span>
-                    <strong>{money(calendarTotal)}</strong>
+                    <span>{shippingCents === null ? "Subtotal dos calendários" : "Total"}</span>
+                    <strong>{money(total)}</strong>
                 </div>
                 {isDelivery && (
-                    <p className="note">Frete: {quote?.shippingCents === 0 ? money(0) : "indisponível"}</p>
+                    <p className="note">Frete: {shippingCents === null ? "indisponível" : money(shippingCents / 100)}</p>
                 )}
                 <p className="note">A compra ainda está em modo demonstrativo. Nenhuma cobrança será realizada.</p>
-                <button className="purchase-submit" type="submit" disabled={isDelivery && quote?.shippingCents !== 0}>Finalizar compra</button>
+                <button className="purchase-submit" type="submit" disabled={shippingCents === null}>Finalizar compra</button>
             </div>
             <div className="notice" role="status" hidden={!message}>{message}</div>
         </form>

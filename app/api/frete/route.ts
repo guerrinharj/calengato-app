@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { campaign } from "@/lib/campaign";
+import { getCorreiosPrice } from "@/lib/shipping/correios";
+import { getTablePrice } from "@/lib/shipping/rates";
+
 const rioDeJaneiroMunicipality = "3304557";
 
 export async function GET(request: NextRequest) {
     const postalCode = request.nextUrl.searchParams.get("cep") ?? "";
     if (!/^\d{8}$/.test(postalCode)) {
         return NextResponse.json({ error: "Digite os oito dígitos do CEP." }, { status: 400 });
+    }
+
+    const quantity = Number(request.nextUrl.searchParams.get("quantidade") ?? "1");
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > campaign.stock) {
+        return NextResponse.json({ error: "Quantidade inválida." }, { status: 400 });
     }
 
     try {
@@ -26,11 +35,21 @@ export async function GET(request: NextRequest) {
             throw new Error("Resposta de CEP incompleta");
         }
 
-        return NextResponse.json({
-            city: address.localidade,
-            state: address.uf,
-            shippingCents: address.ibge === rioDeJaneiroMunicipality && address.uf === "RJ" ? 0 : null,
-        });
+        const destination = { city: address.localidade, state: address.uf };
+        if (address.ibge === rioDeJaneiroMunicipality && address.uf === "RJ") {
+            return NextResponse.json({ ...destination, shippingCents: 0 });
+        }
+
+        try {
+            const shippingCents = getTablePrice(postalCode, quantity) ?? await getCorreiosPrice(postalCode, quantity);
+            return NextResponse.json({ ...destination, shippingCents });
+        } catch {
+            return NextResponse.json({
+                ...destination,
+                shippingCents: null,
+                error: "Não foi possível cotar o frete. Tente novamente.",
+            }, { status: 503 });
+        }
     } catch {
         return NextResponse.json({ error: "Não foi possível consultar o CEP. Tente novamente." }, { status: 503 });
     }
