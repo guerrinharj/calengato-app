@@ -1,7 +1,8 @@
 export const campaign = {
     name: "Calengato",
     year: 2027,
-    price: 50,
+    price: 120,
+    shippingOriginPostalCode: "22231-040",
     stock: 200,
     demo: true,
 };

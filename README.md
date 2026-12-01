@@ -21,6 +21,15 @@ Acesse http://localhost:3000. Para checar: `npm run typecheck` e `npm run build`
 
 Use `DATABASE_URL` apenas quando precisar de uma conexão direta ao Postgres. O Git ignora `.env.local`.
 
+### Conectar a conta recebedora do Mercado Pago
+
+1. Configure `NEXT_PUBLIC_SITE_URL` com a origem HTTPS do ambiente. No painel de desenvolvedores do Mercado Pago, cadastre a URL exata `https://SEU-DOMINIO/api/mercado-pago/callback` como URL de redirecionamento e habilite PKCE.
+2. Configure `MERCADO_PAGO_CLIENT_ID`, `MERCADO_PAGO_CLIENT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` e `MERCADO_PAGO_TOKEN_ENCRYPTION_KEY` no ambiente do servidor. Use `openssl rand -base64 32` para gerar a chave de criptografia e guarde-a junto dos segredos do ambiente.
+3. Aplique a migração de conexão do Mercado Pago em `supabase/migrations/`. Em `/admin`, gere o convite e envie o link em particular à titular. O convite dura 30 minutos e pode ser usado uma vez. Gerar outro convite invalida o anterior.
+4. A titular abre o link, entra na própria conta e autoriza pelo Mercado Pago. Ao concluir, atualize `/admin` para conferir o identificador da conta vinculada. O vínculo inicial é único.
+
+O vínculo prepara a conta recebedora. A renovação dos tokens, a integração de cartão e Pix com os pedidos e a confirmação via webhook ainda são etapas da integração de cobrança. O checkout público segue demonstrativo.
+
 ### Pedidos no painel
 
 Aplique a migração em `supabase/migrations/` no banco do projeto. Para autorizar a leitura dos pedidos, execute no SQL Editor como administrador do banco, substituindo o UUID abaixo pelo da conta já presente em `SUPABASE_ADMIN_USER_IDS`:
@@ -43,7 +52,7 @@ Depois da alteração, saia e entre de novo para renovar o token. A política RL
 - As 26 artes do PDF em `public/assets/calendar/` (JPEG). Páginas 1–24 são fotografia/mês em pares; 25 é contracapa e 26 é capa.
 - Compra com validação de campos, quantidade, total, retirada/entrega e indicação de pagamento. **Ainda não cria pedido nem cobra**.
 - Login com Supabase Auth e painel restrito aos UUIDs autorizados. Os pedidos pagos recentes são exibidos em cartões.
-- Preço, tiragem e pontos de retirada ilustrativos estão centralizados em `lib/campaign.ts`.
+- O preço unitário é R$ 120,00 e o CEP de postagem é 22231-040. A tiragem e os pontos de retirada ilustrativos estão centralizados em `lib/campaign.ts`.
 
 ## Próximos passos com Codex
 
@@ -65,3 +74,7 @@ Use `npm run typecheck` e `npm run build` para verificar o código. Ao configura
 ### Vitrine e compra
 
 A rota pública `/` alterna entre a composição editorial e o checkout. O calendário abre em janeiro, mantém o mês selecionado ao trocar de composição e usa um canvas WebGL por vez. O formulário continua em modo demonstrativo.
+
+Na modalidade entrega, o checkout solicita CEP, UF, cidade, endereço, número e complemento opcional. Para a simulação manual, use o calculador público dos Correios com origem 22231-040, CEP de destino, peso e dimensões do pacote já embalado. A cotação automática depende da configuração do cálculo de frete e dos dados da embalagem.
+
+O recebimento de Pix e cartão depende da autorização da conta vendedora no Mercado Pago. Para abrir campos seguros de cartão dentro do checkout, a integração precisa usar o Card Payment Brick. O formulário atual apresenta o estado de cada opção de pagamento em modo demonstrativo.

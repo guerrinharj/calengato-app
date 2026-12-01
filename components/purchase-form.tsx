@@ -3,9 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { campaign, money, pickupPoints } from "@/lib/campaign";
 
+const states = [
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
+    "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+];
+
 export default function PurchaseForm() {
     const [quantity, setQuantity] = useState(1);
     const [fulfillment, setFulfillment] = useState("pickup");
+    const [payment, setPayment] = useState<"pix" | "card">("pix");
     const [message, setMessage] = useState("");
 
     function submit(e: FormEvent<HTMLFormElement>) {
@@ -62,21 +68,73 @@ export default function PurchaseForm() {
                     </div>
                 ) : (
                     <div className="purchase-destination">
-                        <label htmlFor="address">Endereço de entrega</label>
-                        <textarea id="address" name="address" autoComplete="street-address" required
-                            placeholder="Rua, número, complemento, bairro, cidade e CEP" aria-describedby="delivery-note" />
-                        <p className="note" id="delivery-note">
-                            Entrega e frete ainda não definidos. O total abaixo não inclui frete.
+                        <div className="purchase-fields">
+                            <div>
+                                <label htmlFor="postal-code">CEP</label>
+                                <input id="postal-code" name="postalCode" autoComplete="shipping postal-code"
+                                    inputMode="numeric" placeholder="00000-000" pattern="[0-9]{5}-?[0-9]{3}"
+                                    maxLength={9} title="Digite os oito dígitos do CEP." required />
+                            </div>
+                            <div>
+                                <label htmlFor="state">Estado</label>
+                                <select id="state" name="state" autoComplete="shipping address-level1" defaultValue="" required>
+                                    <option value="">Selecione a UF</option>
+                                    {states.map((state) => <option key={state} value={state}>{state}</option>)}
+                                </select>
+                            </div>
+                            <div className="purchase-field-wide">
+                                <label htmlFor="city">Cidade</label>
+                                <input id="city" name="city" autoComplete="shipping address-level2" required />
+                            </div>
+                            <div>
+                                <label htmlFor="address">Endereço</label>
+                                <input id="address" name="address" autoComplete="shipping address-line1"
+                                    placeholder="Rua ou avenida" required />
+                            </div>
+                            <div>
+                                <label htmlFor="number">Número</label>
+                                <input id="number" name="number" placeholder="123 ou s/n" required />
+                            </div>
+                            <div className="purchase-field-wide">
+                                <label htmlFor="complement">Complemento (opcional)</label>
+                                <input id="complement" name="complement" autoComplete="shipping address-line2" />
+                            </div>
+                        </div>
+                        <p className="note">
+                            Cotação automática indisponível.{" "}
+                            <a
+                                className="underline"
+                                href="https://www2.correios.com.br/sistemas/precosprazos/default.cfm"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Simular nos Correios
+                            </a>
+                            {" "}com o CEP de origem {campaign.shippingOriginPostalCode}.
                         </p>
                     </div>
                 )}
             </fieldset>
             <fieldset className="methods">
                 <legend>Pagamento</legend>
-                <p className="note">O pagamento será feito no ambiente seguro do Mercado Pago.</p>
                 <div className="purchase-fields">
-                    <label><input type="radio" name="pay" value="PIX" defaultChecked /> Pix</label>
-                    <label><input type="radio" name="pay" value="Cartão" /> Cartão</label>
+                    <label>
+                        <input type="radio" name="pay" value="pix" checked={payment === "pix"}
+                            onChange={() => setPayment("pix")} aria-describedby="payment-details" />
+                        Pix
+                    </label>
+                    <label>
+                        <input type="radio" name="pay" value="card" checked={payment === "card"}
+                            onChange={() => setPayment("card")} aria-describedby="payment-details" />
+                        Cartão
+                    </label>
+                </div>
+                <div className="payment-details" id="payment-details" role="status">
+                    {payment === "card" ? (
+                        <p>Os campos seguros de cartão estarão disponíveis após a configuração do Mercado Pago.</p>
+                    ) : (
+                        <p>O Pix estará disponível após a configuração da conta recebedora.</p>
+                    )}
                 </div>
             </fieldset>
             <div>
@@ -84,7 +142,8 @@ export default function PurchaseForm() {
                     <span>Total dos calendários</span>
                     <strong>{money(quantity * campaign.price)}</strong>
                 </div>
-                <p className="note">Preço demonstrativo. Nenhuma cobrança será realizada nesta versão.</p>
+                {fulfillment === "delivery" && <p className="note">Frete pendente de cotação.</p>}
+                <p className="note">A compra ainda está em modo demonstrativo. Nenhuma cobrança será realizada.</p>
                 <button className="purchase-submit" type="submit">Finalizar compra</button>
             </div>
             <div className="notice" role="status" hidden={!message}>{message}</div>
