@@ -1,17 +1,32 @@
+import Link from "next/link";
 import MercadoPagoConnection from "@/components/mercado-pago-connection";
-import { liveConfig, liveStock } from "@/lib/mercado-pago/live";
-import { mercadoPagoConfig } from "@/lib/mercado-pago/connection";
+import { liveActivationIssues } from "@/lib/mercado-pago/live";
+import { mercadoPagoConfig, sellerCredentials } from "@/lib/mercado-pago/connection";
 import { redirect } from "next/navigation";
 import AdminDashboard from "@/components/admin-dashboard";
 import { getAdminUser } from "@/lib/supabase/admin";
 import { getRecentPaidOrders } from "@/lib/supabase/orders";
+
+function connectionIssue(result: { status: number; error: { code: string } | null } | undefined) {
+    const code = result?.error?.code;
+    if (code === "PGRST205" || code === "42P01" || code === "42703") {
+        return "A tabela de conexão está ausente ou incompleta. Aplique a migração 20261201000000_mercado_pago_connection.sql no Supabase deste projeto.";
+    }
+    if (result?.status === 401 || result?.status === 403 || code === "42501") {
+        return "O Supabase recusou a chave ou a permissão. Confira se SUPABASE_SERVICE_ROLE_KEY e NEXT_PUBLIC_SUPABASE_URL são do mesmo projeto e se a migração de conexão foi aplicada.";
+    }
+    if (result && !result.error) {
+        return "A tabela de conexão existe, mas falta o registro inicial. Confira o passo de inicialização no README.";
+    }
+    return "O Supabase não respondeu à consulta de conexão. Confira a configuração e tente novamente.";
+}
 
 export default async function AdminPage() {
     const user = await getAdminUser();
     if (!user) redirect("/login");
 
     const config = mercadoPagoConfig();
-    const connection = await config?.db.select("seller_id,token_expires_at").eq("id", 1).single();
+    const connection = await config?.db.select("seller_id,token_expires_at").eq("id", 1).maybeSingle();
 
     const migration = config && connection?.data
         ? await config.supabase.from("orders").select("id", { count: "exact", head: true }).eq("payment_review", true)
@@ -19,6 +34,16 @@ export default async function AdminPage() {
     const missing = ["NEXT_PUBLIC_SITE_URL", "MERCADO_PAGO_CLIENT_ID", "MERCADO_PAGO_CLIENT_SECRET",
         "MERCADO_PAGO_TOKEN_ENCRYPTION_KEY", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
         .filter((key) => !process.env[key]?.trim());
+
+    const issues = liveActivationIssues();
+    const expired = !!connection?.data?.seller_id && Date.parse(connection.data.token_expires_at) <= Date.now();
+    const connected = config && connection?.data?.seller_id && !expired ? await sellerCredentials(config) : null;
+    if (connection?.data && !connection.data.seller_id) issues.push("Gere um link e aguarde a autorização da titular.");
+    if (expired) issues.push("A autorização da conta recebedora expirou.");
+    if (connection?.data?.seller_id && !expired && !connected) {
+        issues.push("Não foi possível ler as credenciais da conta vinculada. Confira a chave de criptografia do vínculo.");
+    }
+    if (migration?.error) issues.push("Aplique a migração de pedidos e pagamentos.");
 
     return (
         <main className="admin">
@@ -29,7 +54,7 @@ export default async function AdminPage() {
                     <p>{missing.length ? `Variáveis ausentes: ${missing.join(", ")}.` :
                         "Confira a URL HTTPS do site e a chave de criptografia de 32 bytes."}</p>
                 ) : !connection?.data ? (
-                    <p>Não foi possível consultar a conta. Confira a migração de conexão e a chave service_role.</p>
+                    <p>{connectionIssue(connection)}</p>
                 ) : connection.data.seller_id ? (
                     <p>
                         Conta {connection.data.seller_id} vinculada.
@@ -38,16 +63,13 @@ export default async function AdminPage() {
                 ) : (
                     <MercadoPagoConnection />
                 )}
-                {connection?.data && (
-                    <p>
-                        {migration?.error ? "Aplique a migração de pedidos e pagamentos. " : ""}
-                        {!liveStock() ? "Informe a tiragem confirmada em CALENGATO_CONFIRMED_STOCK. " : ""}
-                        {!process.env.MERCADO_PAGO_WEBHOOK_SECRET ? "Configure o segredo do webhook. " : ""}
-                        {(!liveConfig() || migration?.error || !connection.data.seller_id ||
-                            Date.parse(connection.data.token_expires_at) <= Date.now()) && "Checkout desativado."}
-                        {!!migration?.count && ` Há ${migration.count} pedido(s) com pagamento para revisão.`}
-                    </p>
+                {connection?.data && issues.length > 0 && (
+                    <ul>{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
                 )}
+                {connected && !issues.length && (
+                    <Link className="outline" href="/?checkout=teste">Testar Pix ou cartão por R$ 1,00</Link>
+                )}
+                {!!migration?.count && <p>Há {migration.count} pedido(s) com pagamento para revisão.</p>}
             </section>
         </main>
     );

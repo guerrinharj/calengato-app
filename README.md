@@ -28,6 +28,12 @@ Use `DATABASE_URL` apenas quando precisar de uma conexão direta ao Postgres. O 
 3. Aplique a migração de conexão do Mercado Pago em `supabase/migrations/`. Em `/admin`, gere o convite e envie o link em particular à titular. O convite dura 30 minutos e pode ser usado uma vez. Gerar outro convite invalida o anterior.
 4. A titular abre o link, entra na própria conta e autoriza pelo Mercado Pago. Ao concluir, atualize `/admin` para conferir o identificador da conta vinculada. O vínculo inicial é único.
 
+Se o painel indicar que a tabela existe mas falta o registro inicial, execute no SQL Editor do mesmo projeto Supabase:
+
+```sql
+insert into public.mercado_pago_connection (id) values (1) on conflict (id) do nothing;
+```
+
 ### Habilitar o checkout de produção
 
 1. Aplique também a migração `20261201010000_checkout_payments.sql` no Supabase.
@@ -35,7 +41,11 @@ Use `DATABASE_URL` apenas quando precisar de uma conexão direta ao Postgres. O 
 3. Configure `CALENGATO_CONFIRMED_STOCK` com a tiragem real. O checkout oferece exclusivamente entrega. Com a conta titular vinculada e a configuração verificada, use `MERCADO_PAGO_LIVE_ENABLED=true` no ambiente de produção e publique a versão atual.
 4. O checkout reserva estoque por 50 minutos, revalida o frete no servidor e processa Pix e cartão à vista pela conta vinculada. Pagamentos que chegam após a reserva ficam para revisão. O painel sinaliza pedidos em revisão. A renovação automática da autorização ainda está pendente. Acompanhe o vencimento no painel antes de receber pedidos.
 
-### Testar Pix e cartão por R$ 1,00
+### Teste administrativo com cobrança real de R$ 1,00
+
+Após habilitar a produção, abra `/admin` e clique em **Testar Pix ou cartão por R$ 1,00**. Use uma sessão administrativa ativa e um endereço no município do Rio de Janeiro. O servidor fixa uma unidade, R$ 1,00 e frete grátis nesse fluxo. O checkout público continua com o preço da campanha. O teste de produção usa a conta vinculada, cria um pedido real e reserva estoque.
+
+### Testar Pix e cartão em sandbox por R$ 1,00
 
 Abra a aplicação Calengato em Mercado Pago Developers e copie a Public Key e o Access Token de **Teste** do Checkout Bricks. O teste isolado aceita credenciais com prefixo `TEST-`. Em `.env.local` ou no ambiente **Preview** da Vercel, configure `MERCADO_PAGO_TEST_ENABLED=true`, `MERCADO_PAGO_TEST_PUBLIC_KEY` e `MERCADO_PAGO_TEST_ACCESS_TOKEN`. Use `npm run dev` localmente ou publique uma Preview.
 

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAdminUser } from "@/lib/supabase/admin";
 import { campaign } from "@/lib/campaign";
 import { GET as shippingQuote } from "../../frete/route";
-import { liveSession, liveStock, mercadoPagoPayment, orderUuid, paymentSession, reconcilePayment, type MercadoPagoSession } from "@/lib/mercado-pago/live";
+import { liveSession, liveStock, liveTestPriceCents, mercadoPagoPayment, orderUuid, paymentSession, reconcilePayment, type MercadoPagoSession } from "@/lib/mercado-pago/live";
 
 function fail(error: string, status: number) {
     return NextResponse.json({ error }, { status });
@@ -12,12 +13,15 @@ function clean(value: unknown, max: number) {
 }
 
 async function reserve(request: NextRequest, session: MercadoPagoSession, input: Record<string, unknown>, id: string) {
+    const productionTest = input.productionTest === true;
+    if (productionTest && !(await getAdminUser())) return fail("Teste exclusivo para administradores.", 403);
+
     const name = clean(input.name, 120);
     const email = clean(input.email, 254).toLowerCase();
     const phone = clean(input.phone, 30).replace(/\D/g, "");
     const quantity = input.quantity;
     if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{10,13}$/.test(phone) ||
-        typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > liveStock()) {
+        typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > (productionTest ? 1 : liveStock())) {
         return fail("Confira nome, e-mail, WhatsApp e quantidade.", 400);
     }
 
@@ -40,15 +44,18 @@ async function reserve(request: NextRequest, session: MercadoPagoSession, input:
     }
 
     const freight = quote.shippingCents;
+    if (productionTest && freight !== 0) return fail("Use um CEP do município do Rio de Janeiro para o teste de R$ 1,00.", 422);
+    const price = productionTest ? liveTestPriceCents : Math.round(campaign.price * 100);
     const address = { postalCode, street, number, complement, city: quote.city, state: quote.state };
 
     const { data: order, error } = await session.config.supabase.rpc("reserve_calendar_order", {
         order_id: id, buyer: name, email, whatsapp: phone, units: quantity,
-        price: Math.round(campaign.price * 100), freight, pickup: null, address, stock: liveStock(),
+        price, freight, pickup: null, address, stock: liveStock(),
     });
     if (error) throw new Error("Falha na reserva");
     if (!order?.id) return fail("Estoque insuficiente para esta compra.", 409);
-    if (order.buyer_email !== email || order.payment_status !== "pending" ||
+    if (order.buyer_email !== email || order.quantity !== quantity || order.unit_price_cents !== price ||
+        order.payment_status !== "pending" ||
         Date.parse(order.reservation_expires_at) <= Date.now()) {
         return fail("A reserva anterior expirou. Volte e refaça o pedido.", 409);
     }
@@ -57,9 +64,11 @@ async function reserve(request: NextRequest, session: MercadoPagoSession, input:
 
 async function pay(session: MercadoPagoSession, input: Record<string, unknown>, id: string) {
     const { data: order, error } = await session.config.supabase.from("orders")
-        .select("total_cents,buyer_email,payment_status,reservation_expires_at,mercado_pago_id")
+        .select("total_cents,unit_price_cents,buyer_email,payment_status,reservation_expires_at,mercado_pago_id")
         .eq("id", id).maybeSingle();
     if (error) throw new Error("Falha na consulta de pedido");
+    const productionTest = order?.unit_price_cents === liveTestPriceCents;
+    if (productionTest && !(await getAdminUser())) return fail("Teste exclusivo para administradores.", 403);
     if (order?.payment_status === "paid") return NextResponse.json({ status: "approved" });
     if (!order?.reservation_expires_at || order.payment_status !== "pending" ||
         Date.parse(order.reservation_expires_at) <= Date.now() + 60_000) {
@@ -90,7 +99,7 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
             headers: { "Content-Type": "application/json", "X-Idempotency-Key": id },
             body: JSON.stringify({
                 transaction_amount: order.total_cents / 100,
-                description: "Calengato 2027",
+                description: productionTest ? "Calengato 2027 — teste administrativo" : "Calengato 2027",
                 payment_method_id: method,
                 external_reference: id,
                 payer: { email: order.buyer_email, identification: { type: identifier?.type, number: document } },

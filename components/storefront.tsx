@@ -9,11 +9,13 @@ import LandingPage from "./landing-page";
 export default function Storefront({
     testPayment,
     liveCheckout,
+    initialCheckout = false,
 }: {
+    initialCheckout?: boolean;
     liveCheckout?: LiveCheckout;
     testPayment?: { publicKey: string; amount: number };
 }) {
-    const [checkout, setCheckout] = useState(false);
+    const [checkout, setCheckout] = useState(initialCheckout);
     const [page, setPage] = useState(1);
     const muted = useRef(false);
     const restoreFocus = useRef(false);

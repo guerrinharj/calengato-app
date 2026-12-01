@@ -8,7 +8,7 @@ type ShippingQuote = { city: string; state: string; shippingCents: number | null
 type ShippingResult = { cep: string; attempt: number; quantity: number } &
     ((ShippingQuote & { error?: string }) | { error: string });
 
-export type LiveCheckout = { stock: number };
+export type LiveCheckout = { stock: number; productionTest: boolean; testPrice?: number };
 
 export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
     const [quantity, setQuantity] = useState(1);
@@ -27,8 +27,9 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
         ? shippingResult : null;
     const quote = result && "city" in result ? result : null;
     const shippingError = result && "error" in result ? result.error : null;
-    const calendarTotal = quantity * campaign.price;
+    const calendarTotal = quantity * (live?.testPrice ?? campaign.price);
     const shippingCents = quote?.shippingCents ?? null;
+    const canPay = shippingCents !== null && (!live?.productionTest || shippingCents === 0);
     const total = shippingCents === null ? calendarTotal : calendarTotal + shippingCents / 100;
 
     useEffect(() => {
@@ -57,7 +58,7 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
             setMessage("O pagamento online está indisponível. Nenhum pedido foi cobrado.");
             return;
         }
-        if (submitting || shippingCents === null) return;
+        if (submitting || !canPay) return;
         setSubmitting(true);
         setMessage("");
         const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -66,7 +67,7 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
             const response = await fetch("/api/mercado-pago/checkout", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "reserve", id, data: { ...data, quantity } }),
+                body: JSON.stringify({ action: "reserve", id, data: { ...data, quantity, productionTest: live.productionTest } }),
             });
             const result = await response.json();
             if (!response.ok) {
@@ -88,6 +89,10 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
 
     return (
         <form className="form purchase-form" onSubmit={submit}>
+            {live?.productionTest && (
+                <p className="notice">Teste administrativo com cobrança real de {money(live.testPrice ?? 1)}.
+                    Use um endereço de entrega no município do Rio de Janeiro para aplicar o frete cortesia.</p>
+            )}
             <fieldset>
                 <legend>Contato</legend>
                 <label htmlFor="name">Nome completo</label>
@@ -178,13 +183,9 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
                     </label>
                 </div>
                 <div className="payment-details" id="payment-details" role="status">
-                    {live ? (
-                        <p>{payment === "card" ? "O formulário seguro abre após reservar o pedido." : "O QR Code é gerado após reservar o pedido."}</p>
-                    ) : payment === "card" ? (
-                        <p>Os campos seguros de cartão estarão disponíveis após a configuração do Mercado Pago.</p>
-                    ) : (
-                        <p>O Pix estará disponível após a configuração da conta recebedora.</p>
-                    )}
+                    <p>{!live ? "Pagamento online temporariamente indisponível." :
+                        payment === "card" ? "O formulário seguro abre após reservar o pedido." :
+                        "O QR Code é gerado após reservar o pedido."}</p>
                 </div>
             </fieldset>
             <div>
@@ -193,8 +194,9 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
                     <strong>{money(total)}</strong>
                 </div>
                 <p className="note">Frete: {shippingCents === null ? "indisponível" : money(shippingCents / 100)}</p>
-                {!live && <p className="note">O pagamento online está indisponível.</p>}
-                <button className="purchase-submit" type="submit" disabled={!live || submitting || shippingCents === null}>
+                {live?.productionTest && shippingCents !== null && shippingCents > 0 &&
+                    <p className="note">Para o teste de R$ 1,00, informe um CEP com frete cortesia.</p>}
+                <button className="purchase-submit" type="submit" disabled={!live || submitting || !canPay}>
                     {submitting ? "Reservando…" : "Continuar para pagamento"}
                 </button>
             </div>

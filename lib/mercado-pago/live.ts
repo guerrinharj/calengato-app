@@ -2,6 +2,7 @@ import "server-only";
 
 import { mercadoPagoConfig, sellerCredentials } from "./connection";
 
+export const liveTestPriceCents = 100;
 export const orderUuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 
 export function liveStock() {
@@ -9,10 +10,17 @@ export function liveStock() {
     return Number.isSafeInteger(stock) && stock > 0 && stock <= 100000 ? stock : 0;
 }
 
+export function liveActivationIssues() {
+    return [
+        process.env.MERCADO_PAGO_LIVE_ENABLED !== "true" && "Configure MERCADO_PAGO_LIVE_ENABLED=true.",
+        process.env.VERCEL_ENV === "preview" && "Cobranças de produção são desativadas no ambiente Preview.",
+        !process.env.MERCADO_PAGO_WEBHOOK_SECRET && "Configure MERCADO_PAGO_WEBHOOK_SECRET.",
+        !liveStock() && "Configure CALENGATO_CONFIRMED_STOCK com a tiragem confirmada.",
+    ].filter((issue): issue is string => typeof issue === "string");
+}
+
 export function liveConfig() {
-    if (process.env.MERCADO_PAGO_LIVE_ENABLED !== "true" || process.env.VERCEL_ENV === "preview" ||
-        !process.env.MERCADO_PAGO_WEBHOOK_SECRET || !liveStock()) return null;
-    return mercadoPagoConfig();
+    return liveActivationIssues().length ? null : mercadoPagoConfig();
 }
 
 export type MercadoPagoSession = NonNullable<Awaited<ReturnType<typeof paymentSession>>>;
