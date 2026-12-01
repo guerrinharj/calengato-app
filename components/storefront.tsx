@@ -1,13 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { LiveCheckout } from "./purchase-form";
 import CalendarViewer from "./calendar-viewer";
 import CheckoutLayout from "./checkout-layout";
 import LandingPage from "./landing-page";
 
 export default function Storefront({
     testPayment,
+    liveCheckout,
 }: {
+    liveCheckout?: LiveCheckout;
     testPayment?: { publicKey: string; amount: number };
 }) {
     const [checkout, setCheckout] = useState(false);
@@ -32,7 +35,7 @@ export default function Storefront({
     return (
         <main className="storefront">
             {checkout ? (
-                <CheckoutLayout testPayment={testPayment} onBack={() => changeView(false)} entryRef={focusEntry}>
+                <CheckoutLayout liveCheckout={liveCheckout} testPayment={testPayment} onBack={() => changeView(false)} entryRef={focusEntry}>
                     {calendar}
                 </CheckoutLayout>
             ) : (

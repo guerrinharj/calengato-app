@@ -26,11 +26,6 @@ export const art = (page: number) =>
     `/assets/calendar/page-${String(page).padStart(2, "0")}.jpg`;
 export const money = (value: number) =>
     value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-export const pickupPoints = [
-    "Centro — exemplo",
-    "Maracanã — exemplo",
-    "Zona Sul — exemplo",
-];
 export const groups = [
     "classifigatosrj",
     "gatosdocampodesantana",

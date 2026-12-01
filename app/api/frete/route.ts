@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { liveStock } from "@/lib/mercado-pago/live";
 import { campaign } from "@/lib/campaign";
 import { getCorreiosPrice } from "@/lib/shipping/correios";
 import { getPublicCorreiosPrice } from "@/lib/shipping/public-correios";
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
     }
 
     const quantity = Number(request.nextUrl.searchParams.get("quantidade") ?? "1");
-    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > campaign.stock) {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (liveStock() || campaign.stock)) {
         return NextResponse.json({ error: "Quantidade inválida." }, { status: 400 });
     }
 

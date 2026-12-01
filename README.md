@@ -28,7 +28,12 @@ Use `DATABASE_URL` apenas quando precisar de uma conexão direta ao Postgres. O 
 3. Aplique a migração de conexão do Mercado Pago em `supabase/migrations/`. Em `/admin`, gere o convite e envie o link em particular à titular. O convite dura 30 minutos e pode ser usado uma vez. Gerar outro convite invalida o anterior.
 4. A titular abre o link, entra na própria conta e autoriza pelo Mercado Pago. Ao concluir, atualize `/admin` para conferir o identificador da conta vinculada. O vínculo inicial é único.
 
-O vínculo prepara a conta recebedora. A renovação dos tokens, a integração de cartão e Pix com os pedidos e a confirmação via webhook ainda são etapas da integração de cobrança. O checkout público segue demonstrativo.
+### Habilitar o checkout de produção
+
+1. Aplique também a migração `20261201010000_checkout_payments.sql` no Supabase.
+2. Em **Mercado Pago → Webhooks → Produção**, cadastre `https://calengato-app.vercel.app/api/mercado-pago/webhook` para **Pagamentos**. Coloque a assinatura secreta em `MERCADO_PAGO_WEBHOOK_SECRET` no servidor.
+3. Configure `CALENGATO_CONFIRMED_STOCK` com a tiragem real. O checkout oferece exclusivamente entrega. Com a conta titular vinculada e a configuração verificada, use `MERCADO_PAGO_LIVE_ENABLED=true` no ambiente de produção e publique a versão atual.
+4. O checkout reserva estoque por 50 minutos, revalida o frete no servidor e processa Pix e cartão à vista pela conta vinculada. Pagamentos que chegam após a reserva ficam para revisão. O painel sinaliza pedidos em revisão. A renovação automática da autorização ainda está pendente. Acompanhe o vencimento no painel antes de receber pedidos.
 
 ### Testar Pix e cartão por R$ 1,00
 
@@ -56,18 +61,18 @@ Depois da alteração, saia e entre de novo para renovar o token. A política RL
 - Páginas em `app/`, componentes React em `components/`, constantes em `lib/campaign.ts`.
 - Calendário WebGL com espiral de geometria 3D, rotação orbital X/Y, folhas frente/verso, animação de dobra entre meses adjacentes e fallback 2D. A geometria é aproximada, não baseada em medidas físicas confirmadas.
 - As 26 artes do PDF em `public/assets/calendar/` (JPEG). Páginas 1–24 são fotografia/mês em pares; 25 é contracapa e 26 é capa.
-- Compra com validação de campos, quantidade, total, retirada/entrega e indicação de pagamento. **Ainda não cria pedido nem cobra**.
+- Checkout de entrega com validação de endereço, frete e total. O pedido é reservado quando a cobrança de produção está habilitada.
 - Login com Supabase Auth e painel restrito aos UUIDs autorizados. Os pedidos pagos recentes são exibidos em cartões.
-- O preço unitário é R$ 120,00 e o CEP de postagem é 22231-040. A tiragem e os pontos de retirada ilustrativos estão centralizados em `lib/campaign.ts`.
+- O preço unitário é R$ 120,00 e o CEP de postagem é 22231-040. A tiragem de produção é configurada em `CALENGATO_CONFIRMED_STOCK`.
 
 ## Próximos passos com Codex
 
 1. Instalar dependências, rodar `npm run typecheck` e `npm run build`, testar as três rotas desktop/mobile e ajustar o modelo 3D (orientação das folhas, encadernação, dimensões e animação da capa).
-2. Completar as migrações SQL e políticas RLS para campanhas, pontos de retirada, estoque e pagamentos. Verificar a autorização administrativa em cada futura operação privilegiada.
+2. Completar as migrações SQL e políticas RLS para campanhas, estoque e pagamentos. Verificar a autorização administrativa em cada futura operação privilegiada.
 3. Implementar Checkout Pro no servidor. Validar preço/quantidade e estoque na base, reservar estoque atomicamente, persistir pedido, criar preferência de pagamento e redirecionar ao Mercado Pago. Não confiar no total enviado pelo browser.
 4. Implementar webhook Mercado Pago com verificação de assinatura, consulta autenticada do pagamento, conferência do valor/referência/moeda, idempotência, liberação de reservas expiradas e tratamento de reembolsos. A volta do checkout não comprova pagamento. Usar a home como destino de retorno, sem criar uma quarta página de UI.
-5. Acrescentar ao painel a lista de pedidos, a confirmação de retiradas no servidor, a exportação e os indicadores de valores brutos e líquidos.
-6. Confirmar dados da campanha, regras de entrega/retirada, textos legais e privacidade. Testar PIX e cartão em ambiente de testes antes de publicar.
+5. Acrescentar ao painel a lista de pedidos, o acompanhamento das entregas, a exportação e os indicadores de valores brutos e líquidos.
+6. Confirmar dados da campanha, regras de entrega, textos legais e privacidade. Testar PIX e cartão em ambiente de testes antes de publicar.
 
 Mantenha a lista administrativa e os segredos de integração, como o token do Mercado Pago, o segredo do webhook e a chave Supabase service role, em variáveis exclusivas do servidor.
 
@@ -81,7 +86,7 @@ Use `npm run typecheck` e `npm run build` para verificar o código. Ao configura
 
 A rota pública `/` alterna entre a composição editorial e o checkout. O calendário abre em janeiro, mantém o mês selecionado ao trocar de composição e usa um canvas WebGL por vez. O formulário continua em modo demonstrativo.
 
-Na modalidade entrega, o checkout consulta apenas o CEP no ViaCEP pelo servidor, preenche UF e cidade e aplica frete cortesia aos CEPs do município do Rio de Janeiro (código IBGE 3304557). Para outros municípios, o servidor soma o frete ao total do formulário. A primeira opção é `SHIPPING_RATES_JSON`, uma lista de faixas com os campos `fromCep` e `toCep` (oito dígitos) e `pricesCents` (objeto com a quantidade como chave e a tarifa em centavos como valor). Essa opção usa tarifas definidas pela campanha e funciona sem cadastro adicional. Faixas para a mesma quantidade não podem se sobrepor. Sem uma faixa configurada, o checkout aplica as cinco cotações PAC conferidas em 01/12/2026, exclusivamente para uma unidade e os CEPs 24020-007, 01001-000, 30130-010, 70040-010 e 50030-230.
+O checkout consulta apenas o CEP no ViaCEP pelo servidor, preenche UF e cidade e aplica frete cortesia aos CEPs do município do Rio de Janeiro (código IBGE 3304557). Para outros municípios, o servidor soma o frete ao total do formulário. A primeira opção é `SHIPPING_RATES_JSON`, uma lista de faixas com os campos `fromCep` e `toCep` (oito dígitos) e `pricesCents` (objeto com a quantidade como chave e a tarifa em centavos como valor). Essa opção usa tarifas definidas pela campanha e funciona sem cadastro adicional. Faixas para a mesma quantidade não podem se sobrepor. Sem uma faixa configurada, o checkout aplica as cinco cotações PAC conferidas em 01/12/2026, exclusivamente para uma unidade e os CEPs 24020-007, 01001-000, 30130-010, 70040-010 e 50030-230.
 
 Para destinos sem tarifa na tabela, o servidor pode consultar a API Preço dos Correios com origem 22231-040. Configure o usuário, o código de acesso à API, o cartão de postagem e o código do serviço contratado conforme `.env.example`. Em `CORREIOS_PACKAGES_JSON`, informe um objeto em que cada chave é a quantidade de calendários e o valor contém `weightGrams`, `lengthCm`, `widthCm` e `heightCm` do pacote inteiro para essa quantidade. Uma unidade usa a embalagem confirmada de 15 × 11 × 8 cm e 300 g por padrão. Quantidades maiores sem embalagem configurada e cotações indisponíveis ficam sem tarifa.
 

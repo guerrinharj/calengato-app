@@ -8,7 +8,7 @@ type PaymentResult = { status: string; qrCode?: string; qrImage?: string };
 type BrickController = { unmount: () => void };
 type BrickOptions = {
     initialization: { amount: number };
-    customization: { paymentMethods: { creditCard: "all"; bankTransfer: ["pix"]; maxInstallments: 1 } };
+    customization: { paymentMethods: { creditCard?: "all"; bankTransfer?: ["pix"]; maxInstallments: 1 } };
     callbacks: {
         onReady: () => void;
         onError: () => void;
@@ -28,7 +28,15 @@ declare global {
 
 const brickId = "calengato-test-payment";
 
-export default function TestPayment({ publicKey, amount }: { publicKey: string; amount: number }) {
+export default function TestPayment({
+    publicKey, amount, orderId, preferredMethod, onBack,
+}: {
+    publicKey: string;
+    amount: number;
+    orderId?: string;
+    preferredMethod?: "pix" | "card";
+    onBack?: () => void;
+}) {
     const [sdkReady, setSdkReady] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -45,7 +53,11 @@ export default function TestPayment({ publicKey, amount }: { publicKey: string; 
 
         void sdk.bricks().create("payment", brickId, {
             initialization: { amount },
-            customization: { paymentMethods: { creditCard: "all", bankTransfer: ["pix"], maxInstallments: 1 } },
+            customization: { paymentMethods: {
+                ...(preferredMethod !== "pix" && { creditCard: "all" }),
+                ...(preferredMethod !== "card" && { bankTransfer: ["pix"] }),
+                maxInstallments: 1,
+            } },
             callbacks: {
                 onReady: () => { if (active) setLoading(false); },
                 onError: () => { if (active) setError("Não foi possível carregar o formulário do Mercado Pago."); },
@@ -56,17 +68,17 @@ export default function TestPayment({ publicKey, amount }: { publicKey: string; 
                     previousData = data;
                     setError("");
                     try {
-                        const response = await fetch("/api/mercado-pago/test-payment", {
+                        const response = await fetch(orderId ? "/api/mercado-pago/checkout" : "/api/mercado-pago/test-payment", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ attempt, formData }),
+                            body: JSON.stringify(orderId ? { action: "pay", id: orderId, data: formData } : { attempt, formData }),
                         });
                         const payload = await response.json();
                         if (!response.ok) throw new Error(payload.error);
                         if (active) setResult(payload);
                     } catch (cause) {
-                        if (active) setError(cause instanceof Error ? cause.message : "O teste falhou.");
-                        throw new Error("Falha no pagamento de teste");
+                        if (active) setError(cause instanceof Error ? cause.message : "O pagamento falhou.");
+                        throw new Error("Falha no pagamento");
                     }
                 },
             },
@@ -76,7 +88,7 @@ export default function TestPayment({ publicKey, amount }: { publicKey: string; 
         }).catch(() => {
             if (active) {
                 setLoading(false);
-                setError("Não foi possível abrir o formulário de teste.");
+                setError("Não foi possível abrir o formulário.");
             }
         });
 
@@ -84,37 +96,74 @@ export default function TestPayment({ publicKey, amount }: { publicKey: string; 
             active = false;
             controller?.unmount();
         };
-    }, [amount, publicKey, sdkReady, run]);
+    }, [amount, publicKey, sdkReady, run, orderId, preferredMethod]);
+
+    const waiting = result && ["pending", "in_process", "authorized", "in_mediation"].includes(result.status);
+
+    useEffect(() => {
+        if (!orderId || !waiting) return;
+        const controller = new AbortController();
+        let timeout: number;
+        async function poll() {
+            try {
+                const response = await fetch("/api/mercado-pago/checkout", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "status", id: orderId, data: {} }),
+                    signal: controller.signal,
+                });
+                if (response.ok) {
+                    const { status } = await response.json();
+                    if (!controller.signal.aborted && status !== "pending") {
+                        setResult({ status });
+                        return;
+                    }
+                }
+            } catch {
+                if (controller.signal.aborted) return;
+            }
+            if (!controller.signal.aborted) timeout = window.setTimeout(poll, 5000);
+        }
+        timeout = window.setTimeout(poll, 5000);
+        return () => { controller.abort(); window.clearTimeout(timeout); };
+    }, [orderId, waiting]);
 
     return (
         <div className="form purchase-form">
             <Script src="https://sdk.mercadopago.com/js/v2"
                 onReady={() => setSdkReady(true)}
                 onError={() => { setLoading(false); setError("SDK do Mercado Pago indisponível."); }} />
-            <div className="total"><span>1 calendário · teste</span><strong>{money(amount)}</strong></div>
-            <p className="note">Ambiente de teste. Use os dados de teste do Mercado Pago.</p>
-            {loading && !error && <p role="status">Carregando pagamento de teste…</p>}
+            <div className="total"><span>{orderId ? "Total do pedido" : "1 calendário · teste"}</span><strong>{money(amount)}</strong></div>
+            {!orderId && <p className="note">Ambiente de teste. Use os dados de teste do Mercado Pago.</p>}
+            {onBack && !result && <button className="outline" type="button" onClick={onBack}>Voltar ao formulário</button>}
+            {loading && !error && <p role="status">Carregando pagamento…</p>}
             {error && <p role="alert">{error}</p>}
             <div id={brickId} hidden={!!result} />
             {result && (
                 <div className="payment-details">
                     <p role="status">
-                        {result.status === "approved" ? "Pagamento de teste aprovado." :
-                            result.status === "rejected" ? "Pagamento de teste recusado." : "Pagamento de teste pendente."}
+                        {result.status === "approved" ? "Pagamento aprovado." :
+                            result.status === "rejected" || result.status === "cancelled" ? "Pagamento recusado ou cancelado." :
+                            result.status === "review" ? "Pagamento em análise pela organização." :
+                            result.status === "expired" ? "Prazo de pagamento encerrado." :
+                            result.status === "refunded" || result.status === "charged_back" ? "Pagamento estornado." : "Pagamento pendente."}
                     </p>
                     {result.qrImage && result.qrCode && (
                         <>
-                            <img src={`data:image/png;base64,${result.qrImage}`} alt="QR Code Pix de teste" width={180} height={180} />
-                            <label htmlFor="test-pix-code">Pix de teste copia e cola</label>
+                            <img src={`data:image/png;base64,${result.qrImage}`} alt={orderId ? "QR Code Pix" : "QR Code Pix de teste"} width={180} height={180} />
+                            <label htmlFor="test-pix-code">{orderId ? "Pix copia e cola" : "Pix de teste copia e cola"}</label>
                             <input id="test-pix-code" value={result.qrCode} readOnly onFocus={(event) => event.target.select()} />
                         </>
                     )}
-                    <button className="outline" type="button" onClick={() => {
+                    {orderId && onBack && ["rejected", "cancelled", "expired"].includes(result.status) && (
+                        <button className="outline" type="button" onClick={onBack}>Fazer novo pedido</button>
+                    )}
+                    {!orderId && <button className="outline" type="button" onClick={() => {
                         setResult(null);
                         setError("");
                         setLoading(true);
                         setRun((value) => value + 1);
-                    }}>Novo teste</button>
+                    }}>Novo teste</button>}
                 </div>
             )}
         </div>

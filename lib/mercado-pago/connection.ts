@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const inviteLifetimeSeconds = 30 * 60;
@@ -28,15 +28,17 @@ export function mercadoPagoConfig() {
     }
     if (origin.protocol !== "https:" || origin.username || origin.password) return null;
 
+    const supabase = createClient(NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+    });
     return {
         origin: origin.origin,
         callback: new URL(callbackPath, origin).href,
         clientId: MERCADO_PAGO_CLIENT_ID,
         clientSecret: MERCADO_PAGO_CLIENT_SECRET,
         encryptionKey,
-        db: createClient(NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-            auth: { persistSession: false, autoRefreshToken: false },
-        }).from("mercado_pago_connection"),
+        supabase,
+        db: supabase.from("mercado_pago_connection"),
     };
 }
 
@@ -86,4 +88,20 @@ export async function redeemAuthorization(
 
 export function oauthHeaders() {
     return { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+}
+
+export async function sellerCredentials(config: NonNullable<ReturnType<typeof mercadoPagoConfig>>) {
+    const { data, error } = await config.db.select("seller_id,credentials_encrypted,token_expires_at").eq("id", 1).single();
+    if (error || !data?.seller_id || !data.credentials_encrypted || Date.parse(data.token_expires_at) <= Date.now()) return null;
+    try {
+        const [iv, tag, ciphertext] = data.credentials_encrypted.split(".").map((value: string) => Buffer.from(value, "base64url"));
+        const decipher = createDecipheriv("aes-256-gcm", config.encryptionKey, iv);
+        decipher.setAAD(Buffer.from(data.seller_id));
+        decipher.setAuthTag(tag);
+        const credentials = JSON.parse(Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString());
+        if (!credentials.access_token?.startsWith("APP_USR-") || !credentials.public_key?.startsWith("APP_USR-")) return null;
+        return { sellerId: String(data.seller_id), accessToken: String(credentials.access_token), publicKey: String(credentials.public_key) };
+    } catch {
+        return null;
+    }
 }
