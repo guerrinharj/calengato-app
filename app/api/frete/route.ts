@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { campaign } from "@/lib/campaign";
 import { getCorreiosPrice } from "@/lib/shipping/correios";
+import { getPublicCorreiosPrice } from "@/lib/shipping/public-correios";
 import { getTablePrice } from "@/lib/shipping/rates";
 
 const rioDeJaneiroMunicipality = "3304557";
@@ -41,7 +42,9 @@ export async function GET(request: NextRequest) {
         }
 
         try {
-            const shippingCents = getTablePrice(postalCode, quantity) ?? await getCorreiosPrice(postalCode, quantity);
+            const shippingCents = getTablePrice(postalCode, quantity) ??
+                await getCorreiosPrice(postalCode, quantity) ??
+                await getPublicCorreiosPrice(postalCode, quantity);
             return NextResponse.json({ ...destination, shippingCents });
         } catch {
             return NextResponse.json({

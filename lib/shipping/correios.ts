@@ -5,7 +5,7 @@ import { campaign } from "@/lib/campaign";
 const api = "https://api.correios.com.br";
 const singleCalendarPackage = { weightGrams: 300, lengthCm: 15, widthCm: 11, heightCm: 8 };
 
-function getPackage(quantity: number) {
+export function getPackage(quantity: number) {
     const packages = JSON.parse(process.env.CORREIOS_PACKAGES_JSON || "{}");
     const parcel = packages?.[String(quantity)] ?? (quantity === 1 ? singleCalendarPackage : null);
     if (!parcel || ![parcel.weightGrams, parcel.lengthCm, parcel.widthCm, parcel.heightCm]

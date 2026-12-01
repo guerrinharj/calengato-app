@@ -79,4 +79,6 @@ Na modalidade entrega, o checkout consulta apenas o CEP no ViaCEP pelo servidor,
 
 Para destinos sem tarifa na tabela, o servidor pode consultar a API Preço dos Correios com origem 22231-040. Configure o usuário, o código de acesso à API, o cartão de postagem e o código do serviço contratado conforme `.env.example`. Em `CORREIOS_PACKAGES_JSON`, informe um objeto em que cada chave é a quantidade de calendários e o valor contém `weightGrams`, `lengthCm`, `widthCm` e `heightCm` do pacote inteiro para essa quantidade. Uma unidade usa a embalagem confirmada de 15 × 11 × 8 cm e 300 g por padrão. Quantidades maiores sem embalagem configurada e cotações indisponíveis ficam sem tarifa.
 
+Na ausência de tarifa fixa e de credenciais da API, o checkout também tenta consultar o simulador público dos Correios (PAC à vista), sem cadastro. O resultado é uma estimativa, sem embalagem, e fica em cache por até uma hora. Se o simulador estiver indisponível, o checkout informa a falha sem aplicar uma tarifa fictícia.
+
 O recebimento de Pix e cartão depende da autorização da conta vendedora no Mercado Pago. Para abrir campos seguros de cartão dentro do checkout, a integração precisa usar o Card Payment Brick. O formulário atual apresenta o estado de cada opção de pagamento em modo demonstrativo.
