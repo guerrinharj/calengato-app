@@ -75,6 +75,6 @@ Use `npm run typecheck` e `npm run build` para verificar o código. Ao configura
 
 A rota pública `/` alterna entre a composição editorial e o checkout. O calendário abre em janeiro, mantém o mês selecionado ao trocar de composição e usa um canvas WebGL por vez. O formulário continua em modo demonstrativo.
 
-Na modalidade entrega, o checkout solicita CEP, UF, cidade, endereço, número e complemento opcional. Para a simulação manual, use o calculador público dos Correios com origem 22231-040, CEP de destino, peso e dimensões do pacote já embalado. A cotação automática depende da configuração do cálculo de frete e dos dados da embalagem.
+Na modalidade entrega, o checkout consulta apenas o CEP no ViaCEP pelo servidor, preenche UF e cidade e aplica frete cortesia aos CEPs do município do Rio de Janeiro (código IBGE 3304557). Entregas para outros municípios ficam indisponíveis até a configuração das tarifas de postagem a partir do CEP 22231-040.
 
 O recebimento de Pix e cartão depende da autorização da conta vendedora no Mercado Pago. Para abrir campos seguros de cartão dentro do checkout, a integração precisa usar o Card Payment Brick. O formulário atual apresenta o estado de cada opção de pagamento em modo demonstrativo.

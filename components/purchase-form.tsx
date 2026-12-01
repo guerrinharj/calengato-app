@@ -1,18 +1,48 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { campaign, money, pickupPoints } from "@/lib/campaign";
 
-const states = [
-    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
-    "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
-];
+type ShippingQuote = { city: string; state: string; shippingCents: number | null };
+type ShippingResult = { cep: string; attempt: number } & (ShippingQuote | { error: string });
 
 export default function PurchaseForm() {
     const [quantity, setQuantity] = useState(1);
     const [fulfillment, setFulfillment] = useState("pickup");
     const [payment, setPayment] = useState<"pix" | "card">("pix");
     const [message, setMessage] = useState("");
+
+    const [postalCode, setPostalCode] = useState("");
+    const [shippingResult, setShippingResult] = useState<ShippingResult | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const cep = postalCode.replace("-", "");
+    const isDelivery = fulfillment === "delivery";
+    const shouldQuote = isDelivery && /^\d{8}$/.test(cep);
+    const result = shouldQuote && shippingResult?.cep === cep && shippingResult.attempt === attempt
+        ? shippingResult : null;
+    const quote = result && "city" in result ? result : null;
+    const shippingError = result && "error" in result ? result.error : null;
+    const calendarTotal = quantity * campaign.price;
+
+    useEffect(() => {
+        if (!shouldQuote) return;
+        const controller = new AbortController();
+        const timer = window.setTimeout(async () => {
+            try {
+                const response = await fetch(`/api/frete?cep=${cep}`, { signal: controller.signal });
+                const data = await response.json();
+                if (!controller.signal.aborted) setShippingResult({ ...data, cep, attempt });
+            } catch {
+                if (!controller.signal.aborted) {
+                    setShippingResult({ cep, attempt, error: "Não foi possível consultar o CEP. Tente novamente." });
+                }
+            }
+        }, 300);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [shouldQuote, cep, attempt]);
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -55,7 +85,7 @@ export default function PurchaseForm() {
                 <label htmlFor="fulfillment">Como receber</label>
                 <select id="fulfillment" name="fulfillment" value={fulfillment} onChange={(e) => setFulfillment(e.target.value)}>
                     <option value="pickup">Retirada em ponto de coleta</option>
-                    <option value="delivery">Entrega (a confirmar)</option>
+                    <option value="delivery">Entrega</option>
                 </select>
                 {fulfillment === "pickup" ? (
                     <div className="purchase-destination">
@@ -73,18 +103,19 @@ export default function PurchaseForm() {
                                 <label htmlFor="postal-code">CEP</label>
                                 <input id="postal-code" name="postalCode" autoComplete="shipping postal-code"
                                     inputMode="numeric" placeholder="00000-000" pattern="[0-9]{5}-?[0-9]{3}"
-                                    maxLength={9} title="Digite os oito dígitos do CEP." required />
+                                    maxLength={9} title="Digite os oito dígitos do CEP." required
+                                    value={postalCode} onChange={(event) => setPostalCode(event.target.value)}
+                                    aria-describedby="shipping-status" />
                             </div>
                             <div>
                                 <label htmlFor="state">Estado</label>
-                                <select id="state" name="state" autoComplete="shipping address-level1" defaultValue="" required>
-                                    <option value="">Selecione a UF</option>
-                                    {states.map((state) => <option key={state} value={state}>{state}</option>)}
-                                </select>
+                                <input id="state" name="state" autoComplete="shipping address-level1"
+                                    value={quote?.state ?? ""} readOnly />
                             </div>
                             <div className="purchase-field-wide">
                                 <label htmlFor="city">Cidade</label>
-                                <input id="city" name="city" autoComplete="shipping address-level2" required />
+                                <input id="city" name="city" autoComplete="shipping address-level2"
+                                    value={quote?.city ?? ""} readOnly />
                             </div>
                             <div>
                                 <label htmlFor="address">Endereço</label>
@@ -100,18 +131,18 @@ export default function PurchaseForm() {
                                 <input id="complement" name="complement" autoComplete="shipping address-line2" />
                             </div>
                         </div>
-                        <p className="note">
-                            Cotação automática indisponível.{" "}
-                            <a
-                                className="underline"
-                                href="https://www2.correios.com.br/sistemas/precosprazos/default.cfm"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                Simular nos Correios
-                            </a>
-                            {" "}com o CEP de origem {campaign.shippingOriginPostalCode}.
+                        <p className="note" id="shipping-status" role="status">
+                            {!shouldQuote && "Informe o CEP para consultar o frete."}
+                            {shouldQuote && !result && "Consultando frete…"}
+                            {shippingError}
+                            {quote?.shippingCents === 0 && "Frete cortesia para o município do Rio de Janeiro."}
+                            {quote?.shippingCents === null && "Ainda não temos tarifa configurada para este destino."}
                         </p>
+                        {shippingError && (
+                            <button className="outline" type="button" onClick={() => setAttempt((value) => value + 1)}>
+                                Consultar novamente
+                            </button>
+                        )}
                     </div>
                 )}
             </fieldset>
@@ -139,12 +170,14 @@ export default function PurchaseForm() {
             </fieldset>
             <div>
                 <div className="total">
-                    <span>Total dos calendários</span>
-                    <strong>{money(quantity * campaign.price)}</strong>
+                    <span>{isDelivery && quote?.shippingCents !== 0 ? "Subtotal dos calendários" : "Total"}</span>
+                    <strong>{money(calendarTotal)}</strong>
                 </div>
-                {fulfillment === "delivery" && <p className="note">Frete pendente de cotação.</p>}
+                {isDelivery && (
+                    <p className="note">Frete: {quote?.shippingCents === 0 ? money(0) : "indisponível"}</p>
+                )}
                 <p className="note">A compra ainda está em modo demonstrativo. Nenhuma cobrança será realizada.</p>
-                <button className="purchase-submit" type="submit">Finalizar compra</button>
+                <button className="purchase-submit" type="submit" disabled={isDelivery && quote?.shippingCents !== 0}>Finalizar compra</button>
             </div>
             <div className="notice" role="status" hidden={!message}>{message}</div>
         </form>
