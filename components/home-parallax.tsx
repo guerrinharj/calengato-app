@@ -21,14 +21,13 @@ export default function HomeParallax({
     const button = useRef<HTMLButtonElement>(null);
     const audio = useRef<MeowPlayer | null>(null);
     const soundEnabled = useRef(!initiallyMuted);
-    const preparing = useRef<symbol | null>(null);
+    const preparing = useRef<Promise<void> | null>(null);
     const [sound, setSound] = useState<"off" | "loading" | "on" | "error">(initiallyMuted ? "off" : "on");
 
-    const prepareSound = useCallback(async () => {
-        if (preparing.current) return;
-        const attempt = Symbol();
-        preparing.current = attempt;
-        try {
+    const prepareSound = useCallback(() => {
+        if (preparing.current) return preparing.current;
+
+        const pending = (async () => {
             if (!audio.current) {
                 const context = new AudioContext();
                 const gain = context.createGain();
@@ -38,7 +37,7 @@ export default function HomeParallax({
             }
 
             const player = audio.current;
-            await player.context.resume();
+            if (player.context.state !== "running") await player.context.resume();
             if (!player.buffers) {
                 const photos = button.current?.parentElement?.querySelectorAll<HTMLImageElement>(photoSelector);
                 if (!photos) return;
@@ -56,14 +55,17 @@ export default function HomeParallax({
             if (audio.current !== player || !soundEnabled.current) return;
             player.gain.gain.value = 0.12;
             setSound("on");
-        } catch {
-            if (preparing.current === attempt && button.current && soundEnabled.current) {
+        })().catch(() => {
+            if (preparing.current === pending && button.current && soundEnabled.current) {
                 soundEnabled.current = false;
                 setSound("error");
             }
-        } finally {
-            if (preparing.current === attempt) preparing.current = null;
-        }
+        }).finally(() => {
+            if (preparing.current === pending) preparing.current = null;
+        });
+
+        preparing.current = pending;
+        return pending;
     }, []);
 
     function toggleSound() {
@@ -91,6 +93,8 @@ export default function HomeParallax({
         const root = home;
         const photos = Array.from(root.querySelectorAll<HTMLImageElement>(photoSelector));
         let hoveredPhoto: HTMLImageElement | undefined;
+        let touch: { pointerId: number; x: number; y: number; photo: HTMLImageElement } | undefined;
+        let latestTap = 0;
 
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         let frame = 0;
@@ -151,31 +155,25 @@ export default function HomeParallax({
             void prepareSound();
         }
 
-        function handlePhotoHover(event: PointerEvent) {
-            const player = audio.current;
-            if (!soundEnabled.current || !player?.buffers || event.pointerType === "touch" || event.buttons) {
-                clearHover();
-                return;
-            }
-            if (event.target instanceof Element && event.target.closest("button, input, select, textarea, a, label")) {
-                clearHover();
-                return;
-            }
+        function photoAt(event: PointerEvent) {
+            if (event.target instanceof Element &&
+                event.target.closest("button, input, select, textarea, a, label, canvas")) return undefined;
 
             // Match the visible oval without intercepting the calendar controls.
-            const photo = photos.find((image) => {
+            return photos.find((image) => {
                 if (!image.complete || !image.naturalWidth) return false;
-
                 const { left, top, width, height } = image.getBoundingClientRect();
                 const x = event.clientX - left - width / 2;
                 const y = event.clientY - top - height / 2;
                 return Math.hypot(x / (width * 0.44), y / (height * 0.37)) <= 1;
             });
-            if (photo === hoveredPhoto) return;
-            hoveredPhoto = photo;
+        }
 
-            const buffer = photo && player.buffers?.get(photo.dataset.meow ?? "");
-            if (!buffer) return;
+        function playPhoto(photo: HTMLImageElement) {
+            const player = audio.current;
+            const buffer = player?.buffers?.get(photo.dataset.meow ?? "");
+            if (!soundEnabled.current || !player || player.context.state !== "running" || !buffer) return;
+
             player.playing?.stop();
             const meow = player.context.createBufferSource();
             meow.buffer = buffer;
@@ -188,12 +186,59 @@ export default function HomeParallax({
             meow.start();
         }
 
+        function handlePhotoHover(event: PointerEvent) {
+            if (event.pointerType === "touch") {
+                if (touch?.pointerId === event.pointerId &&
+                    Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 12) touch = undefined;
+                return;
+            }
+            if (!soundEnabled.current || !audio.current?.buffers || event.buttons) {
+                clearHover();
+                return;
+            }
+
+            const photo = photoAt(event);
+            if (photo === hoveredPhoto) return;
+            hoveredPhoto = photo;
+            if (photo) playPhoto(photo);
+        }
+
+        function beginTap(event: PointerEvent) {
+            if (event.pointerType !== "touch" || !event.isPrimary || !soundEnabled.current) return;
+            const photo = photoAt(event);
+            touch = photo ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, photo } : undefined;
+        }
+
+        function cancelTap(event: PointerEvent) {
+            if (touch?.pointerId === event.pointerId) touch = undefined;
+        }
+
+        function finishTap(event: PointerEvent) {
+            const start = touch;
+            cancelTap(event);
+            if (!start || start.pointerId !== event.pointerId || !soundEnabled.current ||
+                Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12 ||
+                photoAt(event) !== start.photo) return;
+
+            const tap = ++latestTap;
+            if (audio.current?.buffers && audio.current.context.state === "running") {
+                playPhoto(start.photo);
+                return;
+            }
+            void prepareSound().then(() => {
+                if (tap === latestTap) playPhoto(start.photo);
+            });
+        }
+
         const resizeObserver = new ResizeObserver(schedule);
         resizeObserver.observe(root);
         window.addEventListener("resize", schedule);
         window.addEventListener("scroll", schedule, { passive: true });
         window.addEventListener("pointerup", unlockSound, true);
         window.addEventListener("keydown", unlockSound, true);
+        root.addEventListener("pointerdown", beginTap, { passive: true });
+        root.addEventListener("pointerup", finishTap, { passive: true });
+        root.addEventListener("pointercancel", cancelTap, { passive: true });
         root.addEventListener("pointermove", handlePhotoHover, { passive: true });
         root.addEventListener("pointerleave", clearHover);
         reducedMotion.addEventListener("change", updateMotionPreference);
@@ -204,6 +249,9 @@ export default function HomeParallax({
             window.removeEventListener("scroll", schedule);
             window.removeEventListener("pointerup", unlockSound, true);
             window.removeEventListener("keydown", unlockSound, true);
+            root.removeEventListener("pointerdown", beginTap);
+            root.removeEventListener("pointerup", finishTap);
+            root.removeEventListener("pointercancel", cancelTap);
             root.removeEventListener("pointermove", handlePhotoHover);
             root.removeEventListener("pointerleave", clearHover);
             reducedMotion.removeEventListener("change", updateMotionPreference);

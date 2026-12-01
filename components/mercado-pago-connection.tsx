@@ -8,7 +8,7 @@ export default function MercadoPagoConnection() {
 
     return (
         <form className="form" action={action}>
-            <button className="outline" type="submit" disabled={pending}>
+            <button className="backoffice-button" type="submit" disabled={pending}>
                 {pending ? "Gerando convite…" : "Gerar link de autorização"}
             </button>
             <div role="status">

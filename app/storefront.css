@@ -192,8 +192,7 @@
 
 .checkout-heading h1 {
     margin: 0;
-    font-size: 17px;
-    font-weight: 700;
+    font: italic 500 clamp(26px, 3vw, 42px)/1.05 var(--serif);
 }
 
 .checkout-heading button {

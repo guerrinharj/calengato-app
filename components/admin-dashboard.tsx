@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { signOut } from "@/app/login/actions";
 import { money } from "@/lib/campaign";
 import type { PaidOrder, RecentPaidOrders } from "@/lib/supabase/orders";
 
@@ -17,35 +15,33 @@ const messages = {
 
 export default function AdminDashboard({ ordersResult }: { ordersResult: RecentPaidOrders }) {
     return (
-        <>
-            <section aria-labelledby="orders-title">
-                <h1 id="orders-title">Pedidos</h1>
+        <section aria-labelledby="orders-title">
+            <h1 id="orders-title" className="backoffice-title">Pedidos pagos</h1>
+            <div className="backoffice-order-list">
                 {ordersResult.status === "ready" ? (
                     ordersResult.orders.map((order) => (
-                        <article className="panel order-card" key={order.id}>
+                        <article className="backoffice-order" key={order.id}>
                             <OrderDetails order={order} />
                         </article>
                     ))
                 ) : (
-                    <p className="panel order-card muted">{messages[ordersResult.status]}</p>
+                    <p className="backoffice-order backoffice-order-empty">{messages[ordersResult.status]}</p>
                 )}
-            </section>
-
-            <div className="admin-actions">
-                <Link href="/" className="outline">Ver site ↗</Link>
-                <form action={signOut}>
-                    <button className="outline" type="submit">Sair ↗</button>
-                </form>
             </div>
-        </>
+        </section>
     );
 }
 
 function OrderDetails({ order }: { order: PaidOrder }) {
     return (
         <>
-            <h2>{order.buyer_name}</h2>
-            <dl className="order-card-details">
+            <header>
+                <h2>{order.buyer_name}</h2>
+                <p className="backoffice-order-total">
+                    <span>Total pago</span>{money(order.total_cents / 100)}
+                </p>
+            </header>
+            <dl>
                 <div>
                     <dt>E-mail</dt>
                     <dd>{order.buyer_email}</dd>
@@ -59,10 +55,6 @@ function OrderDetails({ order }: { order: PaidOrder }) {
                     <dd>{order.quantity}</dd>
                 </div>
                 <div>
-                    <dt>Total pago</dt>
-                    <dd>{money(order.total_cents / 100)}</dd>
-                </div>
-                <div>
                     <dt>Pagamento confirmado em</dt>
                     <dd><time dateTime={order.paid_at}>{dateTime.format(new Date(order.paid_at))}</time></dd>
                 </div>
@@ -72,7 +64,7 @@ function OrderDetails({ order }: { order: PaidOrder }) {
                         <dd>{order.pickup_point_name}</dd>
                     </div>
                 )}
-                <div>
+                <div className="backoffice-order-reference">
                     <dt>Pedido</dt>
                     <dd>{order.id}</dd>
                 </div>

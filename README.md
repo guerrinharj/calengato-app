@@ -66,7 +66,7 @@ Depois da alteração, saia e entre de novo para renovar o token. A política RL
 
 ## O que existe
 
-- Miados ligados por padrão na página inicial. Após o primeiro clique, toque ou tecla liberar o áudio no navegador, passe o cursor sobre uma foto para ouvir seu clipe. Use **Silenciar miados** para desligar. As gravações e as licenças estão nos [créditos de áudio](public/assets/meows/creditos.txt).
+- Miados ligados por padrão na página inicial. No celular, toque numa foto para ouvir o miado daquele gato. No desktop, clique na página ou pressione uma tecla para liberar o áudio e passe o cursor sobre uma foto. Use **Silenciar miado** para desligar. As gravações e as licenças estão nos [créditos de áudio](public/assets/meows/creditos.txt).
 
 - Páginas em `app/`, componentes React em `components/`, constantes em `lib/campaign.ts`.
 - Calendário WebGL com espiral de geometria 3D, rotação orbital X/Y, folhas frente/verso, animação de dobra entre meses adjacentes e fallback 2D. A geometria é aproximada, não baseada em medidas físicas confirmadas.

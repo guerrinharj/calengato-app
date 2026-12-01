@@ -211,63 +211,6 @@ textarea:focus-visible {
 .page.active {
     display: block;
 }
-.login,
-.admin {
-    font-style: normal;
-}
-.login {
-    min-height: 100svh;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-}
-.loginart {
-    background-size: cover;
-    background-position: center;
-    position: relative;
-    min-height: 340px;
-}
-.loginart:after {
-    content: "CALENGATO / 2027";
-    position: absolute;
-    bottom: 25px;
-    left: 25px;
-    font-size: 10px;
-    letter-spacing: 2px;
-    color: white;
-}
-.loginpanel {
-    padding: 50px 10%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: stretch;
-    max-width: 650px;
-    width: 100%;
-    margin: auto;
-}
-.loginpanel h1,
-.admin h1 {
-    font-size: clamp(44px, 6vw, 80px);
-    line-height: 1;
-    letter-spacing: -0.07em;
-    margin: 16px 0;
-}
-.loginpanel .form {
-    margin-top: 30px;
-}
-.admin {
-    padding: 38px 5vw 70px;
-}
-.adminhead {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 10px;
-    margin-bottom: 30px;
-}
-.adminhead h1 {
-    margin-bottom: 5px;
-}
 .kpis {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -298,33 +241,6 @@ textarea:focus-visible {
     border: 1px solid var(--line);
     padding: 20px;
     background: #fffdf8;
-}
-.order-card {
-    padding: clamp(20px, 4vw, 48px);
-    margin-bottom: 24px;
-}
-#orders-title {
-    margin: 0 0 24px;
-    font-size: clamp(30px, 5vw, 58px);
-}
-.order-card h2 {
-    margin: 0 0 20px;
-    font-size: clamp(22px, 3vw, 36px);
-    overflow-wrap: anywhere;
-}
-.order-card-details {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-    gap: 20px 28px;
-}
-.order-card-details dt {
-    color: var(--muted);
-    font-size: 12px;
-}
-.order-card-details dd {
-    margin: 4px 0 0;
-    font-size: 16px;
-    overflow-wrap: anywhere;
 }
 .panel h3 {
     margin: 0 0 20px;
@@ -405,15 +321,6 @@ td button {
     display: none;
 }
 @media (max-width: 700px) {
-    .login {
-        grid-template-columns: 1fr;
-    }
-    .loginart {
-        min-height: 200px;
-    }
-    .loginpanel {
-        padding: 35px 6%;
-    }
     .kpis {
         grid-template-columns: 1fr 1fr;
     }
@@ -424,25 +331,13 @@ td button {
     .adminrow {
         grid-template-columns: 1fr;
     }
-    .adminhead {
-        align-items: flex-start;
-        flex-direction: column;
-    }
     .filterbar {
         flex-wrap: wrap;
     }
 }
 
-.loginart {
-    background-image: url("/assets/calendar/page-26.jpg");
-}
 .notice[hidden] {
     display: none;
-}
-.admin-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
 }
 .form button:disabled {
     opacity: 0.5;

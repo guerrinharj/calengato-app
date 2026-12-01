@@ -1,8 +1,10 @@
+import "../backoffice.css";
 import Link from "next/link";
 import MercadoPagoConnection from "@/components/mercado-pago-connection";
 import { liveActivationIssues } from "@/lib/mercado-pago/live";
 import { mercadoPagoConfig, sellerCredentials } from "@/lib/mercado-pago/connection";
 import { redirect } from "next/navigation";
+import { signOut } from "@/app/login/actions";
 import AdminDashboard from "@/components/admin-dashboard";
 import { getAdminUser } from "@/lib/supabase/admin";
 import { getRecentPaidOrders } from "@/lib/supabase/orders";
@@ -46,31 +48,42 @@ export default async function AdminPage() {
     if (migration?.error) issues.push("Aplique a migração de pedidos e pagamentos.");
 
     return (
-        <main className="admin">
-            <AdminDashboard ordersResult={await getRecentPaidOrders(user)} />
-            <section className="panel" aria-labelledby="mp-title">
-                <h2 id="mp-title">Conta recebedora · Mercado Pago</h2>
-                {!config ? (
-                    <p>{missing.length ? `Variáveis ausentes: ${missing.join(", ")}.` :
-                        "Confira a URL HTTPS do site e a chave de criptografia de 32 bytes."}</p>
-                ) : !connection?.data ? (
-                    <p>{connectionIssue(connection)}</p>
-                ) : connection.data.seller_id ? (
-                    <p>
-                        Conta {connection.data.seller_id} vinculada.
-                        {Date.parse(connection.data.token_expires_at) <= Date.now() && " Autorização expirada."}
-                    </p>
-                ) : (
-                    <MercadoPagoConnection />
-                )}
-                {connection?.data && issues.length > 0 && (
-                    <ul>{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
-                )}
-                {connected && !issues.length && (
-                    <Link className="outline" href="/?checkout=teste">Testar Pix ou cartão por R$ 1,00</Link>
-                )}
-                {!!migration?.count && <p>Há {migration.count} pedido(s) com pagamento para revisão.</p>}
-            </section>
+        <main className="backoffice backoffice-admin">
+            <header className="backoffice-header">
+                <span className="backoffice-brand">Calengato</span>
+                <nav className="backoffice-actions" aria-label="Administração">
+                    <Link href="/" className="backoffice-link">Ver calendário ↗</Link>
+                    <form action={signOut}>
+                        <button className="backoffice-button" type="submit">Sair</button>
+                    </form>
+                </nav>
+            </header>
+            <div className="backoffice-admin-layout">
+                <AdminDashboard ordersResult={await getRecentPaidOrders(user)} />
+                <section className="backoffice-payment" aria-labelledby="mp-title">
+                    <h2 id="mp-title">Conta recebedora · Mercado Pago</h2>
+                    {!config ? (
+                        <p>{missing.length ? `Variáveis ausentes: ${missing.join(", ")}.` :
+                            "Confira a URL HTTPS do site e a chave de criptografia de 32 bytes."}</p>
+                    ) : !connection?.data ? (
+                        <p>{connectionIssue(connection)}</p>
+                    ) : connection.data.seller_id ? (
+                        <p>
+                            Conta {connection.data.seller_id} vinculada.
+                            {Date.parse(connection.data.token_expires_at) <= Date.now() && " Autorização expirada."}
+                        </p>
+                    ) : (
+                        <MercadoPagoConnection />
+                    )}
+                    {connection?.data && issues.length > 0 && (
+                        <ul>{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+                    )}
+                    {connected && !issues.length && (
+                        <Link className="backoffice-button" href="/?checkout=teste">Testar Pix ou cartão por R$ 1,00</Link>
+                    )}
+                    {!!migration?.count && <p>Há {migration.count} pedido(s) com pagamento para revisão.</p>}
+                </section>
+            </div>
         </main>
     );
 }
