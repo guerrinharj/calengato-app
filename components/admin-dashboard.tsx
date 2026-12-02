@@ -1,5 +1,5 @@
 import { money } from "@/lib/campaign";
-import type { PaidOrder, RecentPaidOrders } from "@/lib/supabase/orders";
+import type { AdminOrder, RecentOrders } from "@/lib/supabase/orders";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "medium",
@@ -8,15 +8,15 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
 });
 
 const messages = {
-    empty: "Nenhum pedido pago registrado até agora.",
+    empty: "Nenhum pedido pago ou com pagamento pendente.",
     unavailable: "Não foi possível consultar os pedidos. Recarregue a página para tentar novamente.",
     permission_required: "Esta conta ainda não tem permissão para consultar pedidos no Supabase.",
 };
 
-export default function AdminDashboard({ ordersResult }: { ordersResult: RecentPaidOrders }) {
+export default function AdminDashboard({ ordersResult }: { ordersResult: RecentOrders }) {
     return (
         <section aria-labelledby="orders-title">
-            <h1 id="orders-title" className="backoffice-title">Pedidos pagos</h1>
+            <h1 id="orders-title" className="backoffice-title">Pedidos recentes</h1>
             <div className="backoffice-order-list">
                 {ordersResult.status === "ready" ? (
                     ordersResult.orders.map((order) => (
@@ -32,15 +32,17 @@ export default function AdminDashboard({ ordersResult }: { ordersResult: RecentP
     );
 }
 
-function OrderDetails({ order }: { order: PaidOrder }) {
+function OrderDetails({ order }: { order: AdminOrder }) {
     const address = order.delivery_address;
+    const paid = order.payment_status === "paid";
+    const date = paid ? order.paid_at : order.created_at;
 
     return (
         <>
             <header>
                 <h2>{order.buyer_name}</h2>
                 <p className="backoffice-order-total">
-                    <span>Total pago</span>{money(order.total_cents / 100)}
+                    <span>{paid ? "Total pago" : "Total a pagar"}</span>{money(order.total_cents / 100)}
                 </p>
             </header>
             <dl>
@@ -57,9 +59,15 @@ function OrderDetails({ order }: { order: PaidOrder }) {
                     <dd>{order.quantity}</dd>
                 </div>
                 <div>
-                    <dt>Pagamento confirmado em</dt>
-                    <dd><time dateTime={order.paid_at}>{dateTime.format(new Date(order.paid_at))}</time></dd>
+                    <dt>Pagamento</dt>
+                    <dd>{paid ? "Confirmado" : "Pendente"}</dd>
                 </div>
+                {date && (
+                    <div>
+                        <dt>{paid ? "Pagamento confirmado em" : "Pedido criado em"}</dt>
+                        <dd><time dateTime={date}>{dateTime.format(new Date(date))}</time></dd>
+                    </div>
+                )}
                 {order.pickup_point_name && (
                     <div>
                         <dt>Ponto de retirada</dt>

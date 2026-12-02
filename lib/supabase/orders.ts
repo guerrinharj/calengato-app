@@ -2,7 +2,7 @@ import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { createSupabaseClient } from "./server";
 
-export type PaidOrder = {
+export type AdminOrder = {
     id: string;
     buyer_name: string;
     buyer_email: string;
@@ -18,14 +18,16 @@ export type PaidOrder = {
         state?: string;
         postalCode: string;
     } | null;
-    paid_at: string;
+    payment_status: "paid" | "pending";
+    created_at: string;
+    paid_at: string | null;
 };
 
-export type RecentPaidOrders =
-    | { status: "ready"; orders: PaidOrder[] }
+export type RecentOrders =
+    | { status: "ready"; orders: AdminOrder[] }
     | { status: "empty" | "unavailable" | "permission_required" };
 
-export async function getRecentPaidOrders(user: User): Promise<RecentPaidOrders> {
+export async function getRecentOrders(user: User): Promise<RecentOrders> {
     if (user.app_metadata.calengato_orders_admin !== true) {
         return { status: "permission_required" };
     }
@@ -35,12 +37,12 @@ export async function getRecentPaidOrders(user: User): Promise<RecentPaidOrders>
 
     const { data, error } = await supabase
         .from("orders")
-        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,paid_at")
-        .eq("payment_status", "paid")
-        .order("paid_at", { ascending: false })
+        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,payment_status,created_at,paid_at")
+        .or(`payment_status.eq.paid,and(payment_status.eq.pending,reservation_expires_at.gt.${new Date().toISOString()})`)
+        .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(20)
-        .overrideTypes<PaidOrder[], { merge: false }>();
+        .overrideTypes<AdminOrder[], { merge: false }>();
 
     if (error) return { status: "unavailable" };
     return data?.length ? { status: "ready", orders: data } : { status: "empty" };

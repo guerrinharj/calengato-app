@@ -62,7 +62,7 @@ set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
 where id = '<UUID do administrador>'::uuid;
 ```
 
-Depois da alteração, saia e entre de novo para renovar o token. A política RLS usa esse metadado protegido e concede somente leitura a administradores de pedidos. O painel exibe até 20 pedidos com pagamento confirmado, em ordem do mais recente para o mais antigo. O formulário público ainda não grava pedidos.
+Depois da alteração, saia e entre de novo para renovar o token. A política RLS usa esse metadado protegido e concede somente leitura a administradores de pedidos. O painel exibe até 20 pedidos pagos ou com pagamento pendente e reserva vigente, dos mais novos aos mais antigos pela data de criação.
 
 ## O que existe
 
