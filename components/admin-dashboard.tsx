@@ -1,5 +1,5 @@
 import { money } from "@/lib/campaign";
-import type { AdminOrder, RecentOrders } from "@/lib/supabase/orders";
+import type { AdminOrder, PendingPayment, RecentOrders, getPendingPayments } from "@/lib/supabase/orders";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "medium",
@@ -13,22 +13,42 @@ const messages = {
     permission_required: "Esta conta ainda não tem permissão para consultar pedidos no Supabase.",
 };
 
-export default function AdminDashboard({ ordersResult }: { ordersResult: RecentOrders }) {
+export default function AdminDashboard({ ordersResult, pendingResult }: {
+    ordersResult: RecentOrders;
+    pendingResult: Awaited<ReturnType<typeof getPendingPayments>>;
+}) {
     return (
-        <section aria-labelledby="orders-title">
-            <h1 id="orders-title" className="backoffice-title">Pedidos pagos</h1>
-            <div className="backoffice-order-list">
-                {ordersResult.status === "ready" ? (
-                    ordersResult.orders.map((order) => (
-                        <article className="backoffice-order" key={order.id}>
-                            <OrderDetails order={order} />
-                        </article>
-                    ))
-                ) : (
-                    <p className="backoffice-order backoffice-order-empty">{messages[ordersResult.status]}</p>
-                )}
-            </div>
-        </section>
+        <div>
+            <section aria-labelledby="orders-title">
+                <h1 id="orders-title" className="backoffice-title">Pedidos pagos</h1>
+                <div className="backoffice-order-list">
+                    {ordersResult.status === "ready" ? (
+                        ordersResult.orders.map((order) => (
+                            <article className="backoffice-order" key={order.id}>
+                                <OrderDetails order={order} />
+                            </article>
+                        ))
+                    ) : (
+                        <p className="backoffice-order backoffice-order-empty">{messages[ordersResult.status]}</p>
+                    )}
+                </div>
+            </section>
+            {pendingResult.status !== "permission_required" && (
+                <section className="backoffice-pending-payments" aria-labelledby="pending-payments-title">
+                    <h2 id="pending-payments-title">Pagamentos pendentes</h2>
+                    <div className="backoffice-order-list">
+                        {pendingResult.status === "ready" ? pendingResult.payments.map((payment) => (
+                            <PendingPaymentCard key={payment.id} payment={payment} />
+                        )) : (
+                            <p className="backoffice-order backoffice-order-empty">
+                                {pendingResult.status === "empty" ? "Nenhum pagamento pendente." :
+                                    "Não foi possível consultar os pagamentos pendentes."}
+                            </p>
+                        )}
+                    </div>
+                </section>
+            )}
+        </div>
     );
 }
 
@@ -86,5 +106,43 @@ function OrderDetails({ order }: { order: AdminOrder }) {
                 </div>
             </dl>
         </>
+    );
+}
+
+function PendingPaymentCard({ payment }: { payment: PendingPayment }) {
+    return (
+        <article className="backoffice-order">
+            <header>
+                <h3>{payment.buyer_name}</h3>
+                <p className="backoffice-order-total">
+                    <span>Valor da tentativa</span>{money(payment.total_cents / 100)}
+                </p>
+            </header>
+            <dl>
+                <div>
+                    <dt>Pagamento</dt>
+                    <dd>{payment.payment_review ? "Em revisão" :
+                        payment.mercado_pago_id ? "Aguardando confirmação" : "Sem transação vinculada"}</dd>
+                </div>
+                <div>
+                    <dt>Quantidade</dt>
+                    <dd>{payment.quantity}</dd>
+                </div>
+                <div>
+                    <dt>Iniciado em</dt>
+                    <dd><time dateTime={payment.created_at}>{dateTime.format(new Date(payment.created_at))}</time></dd>
+                </div>
+                {payment.mercado_pago_id && (
+                    <div>
+                        <dt>ID no Mercado Pago</dt>
+                        <dd>{payment.mercado_pago_id}</dd>
+                    </div>
+                )}
+                <div className="backoffice-order-reference">
+                    <dt>Referência</dt>
+                    <dd>{payment.id}</dd>
+                </div>
+            </dl>
+        </article>
     );
 }

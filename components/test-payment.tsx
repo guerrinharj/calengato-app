@@ -4,7 +4,12 @@ import Script from "next/script";
 import { useEffect, useState, type FormEvent } from "react";
 import { money } from "@/lib/campaign";
 
-type PaymentResult = { status: string; qrCode?: string; qrImage?: string };
+type PaymentResult = { status: string; qrCode?: string; qrImage?: string; expiresAt?: string };
+const pixDeadline = new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Sao_Paulo",
+});
 type BrickController = { unmount: () => void };
 type BrickOptions = {
     initialization: { amount: number };
@@ -194,6 +199,11 @@ export default function TestPayment({
                     </p>
                     {result.qrImage && result.qrCode && (
                         <>
+                            {result.expiresAt && (
+                                <p>Pix válido até <time dateTime={result.expiresAt}>
+                                    {pixDeadline.format(new Date(result.expiresAt))}
+                                </time> (horário de Brasília).</p>
+                            )}
                             <img src={`data:image/png;base64,${result.qrImage}`} alt={orderId ? "QR Code Pix" : "QR Code Pix de teste"} width={180} height={180} />
                             <label htmlFor="test-pix-code">{orderId ? "Pix copia e cola" : "Pix de teste copia e cola"}</label>
                             <input id="test-pix-code" value={result.qrCode} readOnly onFocus={(event) => event.target.select()} />

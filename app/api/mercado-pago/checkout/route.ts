@@ -4,6 +4,8 @@ import { campaign } from "@/lib/campaign";
 import { GET as shippingQuote } from "../../frete/route";
 import { liveSession, liveStock, liveTestPriceCents, mercadoPagoPayment, orderUuid, paymentSession, reconcilePayment, reconcilePaymentById, type MercadoPagoSession } from "@/lib/mercado-pago/live";
 
+const pixValidityMs = 8 * 60 * 60 * 1000;
+
 function fail(error: string, status: number) {
     return NextResponse.json({ error }, { status });
 }
@@ -115,7 +117,9 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
                     ...(pix && { first_name: firstName, last_name: otherNames.join(" ") || undefined }),
                     identification: { type: identifier?.type, number: document },
                 },
-                ...(!pix && { token, installments: 1, issuer_id: /^\d{1,16}$/.test(issuer) ? issuer : undefined }),
+                ...(pix
+                    ? { date_of_expiration: new Date(Date.now() + pixValidityMs).toISOString() }
+                    : { token, installments: 1, issuer_id: /^\d{1,16}$/.test(issuer) ? issuer : undefined }),
             }),
         });
 
@@ -135,9 +139,11 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
     if (pix && payment.status === "pending" && !qr) {
         return fail("O Mercado Pago ainda não retornou o QR Code. Tente gerar novamente nesta tentativa.", 502);
     }
+    const expiresAt = typeof payment.date_of_expiration === "string" &&
+        Number.isFinite(Date.parse(payment.date_of_expiration)) ? payment.date_of_expiration : undefined;
     return NextResponse.json({
         status: payment.status,
-        ...(qr && { qrCode: transaction.qr_code, qrImage: transaction.qr_code_base64 }),
+        ...(qr && { qrCode: transaction.qr_code, qrImage: transaction.qr_code_base64, expiresAt }),
     });
 }
 

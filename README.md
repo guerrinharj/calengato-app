@@ -50,7 +50,7 @@ As 26 artes originais ficam em [`public/assets/calendar/`](public/assets/calenda
 | [`purchase-form.tsx`](components/purchase-form.tsx) | Coleta quantidade, dados de contato e endereço. Consulta a cotação por CEP, apresenta o total e inicia uma tentativa de pagamento antes de montar o formulário de pagamento de produção. |
 | [`test-payment.tsx`](components/test-payment.tsx) | Apesar do nome, monta o **Payment Brick** tanto no fluxo real quanto no teste. Envia os dados do Brick ao endpoint correspondente, mostra o QR Code Pix e acompanha a confirmação do pedido de produção. |
 | [`login-form.tsx`](components/login-form.tsx) | Renderiza a entrada de administradores e o retorno da ação de autenticação. |
-| [`admin-dashboard.tsx`](components/admin-dashboard.tsx) | Mostra até 20 pedidos com pagamento confirmado, do mais novo ao mais antigo pela data de criação. O card mostra contato, quantidade, total, situação, identificador e endereço com CEP quando salvo. Datas são exibidas em `America/Sao_Paulo`. |
+| [`admin-dashboard.tsx`](components/admin-dashboard.tsx) | Mostra até 20 pedidos com pagamento confirmado, do mais novo ao mais antigo pela data de criação. A seção **Pagamentos pendentes** exibe em cards separados até 20 registros do fluxo antigo ainda pendentes e tentativas pendentes com transação vinculada. O card mostra contato, quantidade, total, situação, identificador e endereço com CEP quando salvo. Datas são exibidas em `America/Sao_Paulo`. |
 | [`mercado-pago-connection.tsx`](components/mercado-pago-connection.tsx) | Apresenta a ação para gerar o convite privado de vinculação da conta recebedora. |
 
 ## Compra, frete e estoque
@@ -73,7 +73,7 @@ O checkout oferece **entrega**. O preço público atual é **R$ 120,00 por calen
 - A tentativa de checkout fica na tabela privada `checkout_attempts`. Uma tentativa pendente compromete estoque, inclusive enquanto o Pix aguarda pagamento. O sistema mantém a regra de estoque pendente sem prazo local, então checkouts abandonados podem continuar comprometendo estoque.
 - A tabela `orders` recebe um novo pedido somente após a conciliação de um pagamento aprovado. A mesma transação grava o pedido pago e deixa de contar a tentativa separadamente no estoque. Recusa e cancelamento liberam as unidades de uma tentativa pendente.
 - Pedidos pendentes criados pelo fluxo antigo continuam elegíveis para conciliação e ocupando estoque. O painel lista vendas pagas. Aprovações recebidas após estados terminais podem sinalizar revisão.
-- A validade do QR Code Pix é definida pelo Mercado Pago.
+- O checkout solicita ao Mercado Pago validade de 8 horas para novos códigos Pix, a partir da emissão. A interface mostra o vencimento quando a API o informa. A tentativa continua vinculada à transação e pode ser conciliada depois do prazo. A liberação do estoque depende de recusa ou cancelamento confirmado, e um pedido novo só é criado após aprovação.
 
 ## Integração com o Mercado Pago
 

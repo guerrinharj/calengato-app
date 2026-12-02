@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { signOut } from "@/app/login/actions";
 import AdminDashboard from "@/components/admin-dashboard";
 import { getAdminUser } from "@/lib/supabase/admin";
-import { getRecentOrders } from "@/lib/supabase/orders";
+import { getPendingPayments, getRecentOrders } from "@/lib/supabase/orders";
 
 function connectionIssue(result: { status: number; error: { code: string } | null } | undefined) {
     const code = result?.error?.code;
@@ -48,6 +48,10 @@ export default async function AdminPage() {
     }
     if (migration?.error) issues.push("Aplique a migração de pedidos e pagamentos.");
 
+    const [ordersResult, pendingResult] = await Promise.all([
+        getRecentOrders(user), getPendingPayments(user, config?.supabase),
+    ]);
+
     return (
         <main className="backoffice backoffice-admin">
             <header className="backoffice-header">
@@ -60,7 +64,7 @@ export default async function AdminPage() {
                 </nav>
             </header>
             <div className="backoffice-admin-layout">
-                <AdminDashboard ordersResult={await getRecentOrders(user)} />
+                <AdminDashboard ordersResult={ordersResult} pendingResult={pendingResult} />
                 <section className="backoffice-payment" aria-labelledby="mp-title">
                     <h2 id="mp-title">Conta recebedora · Mercado Pago</h2>
                     {!config ? (

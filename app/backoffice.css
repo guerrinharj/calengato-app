@@ -151,6 +151,10 @@
     margin-top: 22px;
 }
 
+.backoffice-pending-payments {
+    margin-top: 32px;
+}
+
 .backoffice-order {
     min-width: 0;
     padding: clamp(15px, 2vw, 24px);
@@ -168,7 +172,8 @@
     border-bottom: 1px solid var(--backoffice-line);
 }
 
-.backoffice-order h2 {
+.backoffice-order h2,
+.backoffice-order h3 {
     margin: 0;
     font-size: 18px;
     line-height: 1.2;
