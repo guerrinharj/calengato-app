@@ -1,5 +1,6 @@
 import "../backoffice.css";
 import Link from "next/link";
+import ReconcilePaymentForm from "@/components/reconcile-payment-form";
 import MercadoPagoConnection from "@/components/mercado-pago-connection";
 import { liveActivationIssues } from "@/lib/mercado-pago/live";
 import { mercadoPagoConfig, sellerCredentials } from "@/lib/mercado-pago/connection";
@@ -81,6 +82,7 @@ export default async function AdminPage() {
                     {connected && !issues.length && (
                         <Link className="backoffice-button" href="/?checkout=teste">Testar Pix ou cartão por R$ 1,00</Link>
                     )}
+                    {connected && user.app_metadata.calengato_orders_admin === true && <ReconcilePaymentForm />}
                     {!!migration?.count && <p>Há {migration.count} pedido(s) com pagamento para revisão.</p>}
                 </section>
             </div>

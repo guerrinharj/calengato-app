@@ -123,13 +123,13 @@ O [endpoint de checkout](app/api/mercado-pago/checkout/route.ts) aceita três a�
 | --- | --- |
 | `reserve` | Valida quantidade, nome, e-mail, WhatsApp e endereço, recalcula o frete e chama a função de estoque. Devolve o UUID da tentativa, o valor em reais e a Public Key do Brick. |
 | `pay` | Consulta a tentativa, usa o total registrado no banco e envia o pagamento a `/v1/payments`. Usa o UUID como referência externa e chave de idempotência. Se a tentativa já tem ID de pagamento, consulta essa transação. Quando o Pix fica pendente, devolve o QR Code e o código copia e cola. |
-| `status` | Consulta a situação da tentativa ou do pedido confirmado no Supabase. A interface verifica periodicamente esse estado enquanto aguarda uma confirmação. |
+| `status` | Consulta a situação no Supabase. Para uma tentativa pendente com transação vinculada, também consulta e concilia o pagamento diretamente no Mercado Pago. A interface verifica periodicamente esse estado enquanto aguarda uma confirmação. |
 
 ### 3. Confirmar e conciliar
 
 O [webhook](app/api/mercado-pago/webhook/route.ts) lê `data.id` da URL e valida o HMAC com `x-signature`, `x-request-id` e `MERCADO_PAGO_WEBHOOK_SECRET`. Para eventos de pagamento autenticados, consulta a transação no Mercado Pago usando a autorização da conta vinculada. [`live.ts`](lib/mercado-pago/live.ts) verifica conta recebedora, ambiente de produção, moeda BRL, valor e referência do pedido antes de chamar `apply_calendar_payment`. A função do banco verifica a correspondência com a tentativa e cria o pedido pago sob bloqueio transacional somente após a aprovação.
 
-O checkout também tenta conciliar o retorno imediato da API. Para pagamentos que mudam de estado depois, como um Pix quitado no aplicativo do banco, a confirmação depende da notificação e da consulta autenticada. O painel lê o estado persistido no Supabase.
+O checkout também tenta conciliar o retorno imediato da API. Para pagamentos que mudam de estado depois, como um Pix quitado no aplicativo do banco, o webhook pode receber a atualização e a consulta de status no checkout pode recuperá-la diretamente. No painel, use **Consultar pagamento no Mercado Pago** com o UUID de um pedido antigo para repetir a conciliação da transação vinculada. O painel lê o estado persistido no Supabase.
 
 ## Supabase e acesso administrativo
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminUser } from "@/lib/supabase/admin";
 import { campaign } from "@/lib/campaign";
 import { GET as shippingQuote } from "../../frete/route";
-import { liveSession, liveStock, liveTestPriceCents, mercadoPagoPayment, orderUuid, paymentSession, reconcilePayment, type MercadoPagoSession } from "@/lib/mercado-pago/live";
+import { liveSession, liveStock, liveTestPriceCents, mercadoPagoPayment, orderUuid, paymentSession, reconcilePayment, reconcilePaymentById, type MercadoPagoSession } from "@/lib/mercado-pago/live";
 
 function fail(error: string, status: number) {
     return NextResponse.json({ error }, { status });
@@ -142,7 +142,16 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
 }
 
 async function statusFor(session: MercadoPagoSession, id: string) {
-    const data = await paymentRecord(session, id);
+    let data = await paymentRecord(session, id);
+    if (data?.payment_status === "pending" && data.mercado_pago_id) {
+        try {
+            if (await reconcilePaymentById(session, data.mercado_pago_id, id)) {
+                data = await paymentRecord(session, id);
+            }
+        } catch {
+            // Preserve the local status if the provider or reconciliation is temporarily unavailable.
+        }
+    }
     if (!data) return fail("Pedido indisponível.", 404);
     const status = data.payment_review ? "review"
         : data.payment_status === "paid" ? "approved"

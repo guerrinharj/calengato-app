@@ -75,3 +75,10 @@ export async function reconcilePayment(session: MercadoPagoSession, payment: Rec
     if (error) throw new Error("Falha ao conciliar pagamento");
     return data === true;
 }
+
+export async function reconcilePaymentById(session: MercadoPagoSession, paymentId: unknown, reference: string) {
+    const id = String(paymentId);
+    if (!/^\d{1,16}$/.test(id)) return false;
+    const payment = await mercadoPagoPayment(session, `/${id}`);
+    return Boolean(payment && String(payment.id) === id && await reconcilePayment(session, payment, reference));
+}

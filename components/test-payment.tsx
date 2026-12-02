@@ -155,9 +155,9 @@ export default function TestPayment({
             } catch {
                 if (controller.signal.aborted) return;
             }
-            if (!controller.signal.aborted) timeout = window.setTimeout(poll, 5000);
+            if (!controller.signal.aborted) timeout = window.setTimeout(poll, 15000);
         }
-        timeout = window.setTimeout(poll, 5000);
+        timeout = window.setTimeout(poll, 15000);
         return () => { controller.abort(); window.clearTimeout(timeout); };
     }, [orderId, waiting]);
 
