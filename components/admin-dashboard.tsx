@@ -33,6 +33,8 @@ export default function AdminDashboard({ ordersResult }: { ordersResult: RecentP
 }
 
 function OrderDetails({ order }: { order: PaidOrder }) {
+    const address = order.delivery_address;
+
     return (
         <>
             <header>
@@ -62,6 +64,16 @@ function OrderDetails({ order }: { order: PaidOrder }) {
                     <div>
                         <dt>Ponto de retirada</dt>
                         <dd>{order.pickup_point_name}</dd>
+                    </div>
+                )}
+                {address && (
+                    <div className="backoffice-order-address">
+                        <dt>Endereço de entrega</dt>
+                        <dd>{[address.street, address.number, address.complement].filter(Boolean).join(", ")}</dd>
+                        <dd>{[
+                            [address.city, address.state].filter(Boolean).join(" – "),
+                            address.postalCode && `CEP ${address.postalCode.replace(/^(\d{5})(\d{3})$/, "$1-$2")}`,
+                        ].filter(Boolean).join(" · ")}</dd>
                     </div>
                 )}
                 <div className="backoffice-order-reference">

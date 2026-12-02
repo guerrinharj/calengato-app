@@ -10,6 +10,14 @@ export type PaidOrder = {
     quantity: number;
     total_cents: number;
     pickup_point_name: string | null;
+    delivery_address: {
+        street: string;
+        number: string;
+        complement?: string;
+        city?: string;
+        state?: string;
+        postalCode: string;
+    } | null;
     paid_at: string;
 };
 
@@ -27,7 +35,7 @@ export async function getRecentPaidOrders(user: User): Promise<RecentPaidOrders>
 
     const { data, error } = await supabase
         .from("orders")
-        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,paid_at")
+        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,paid_at")
         .eq("payment_status", "paid")
         .order("paid_at", { ascending: false })
         .order("id", { ascending: false })
