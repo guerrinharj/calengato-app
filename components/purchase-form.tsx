@@ -55,7 +55,7 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
     async function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         if (!live) {
-            setMessage("O pagamento online está indisponível. Nenhum pedido foi cobrado.");
+            setMessage("O pagamento online está indisponível. Nenhuma cobrança foi realizada.");
             return;
         }
         if (submitting || !canPay) return;
@@ -76,7 +76,7 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
             }
             setOrder(result);
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Não foi possível reservar o pedido.");
+            setMessage(error instanceof Error ? error.message : "Não foi possível iniciar o pagamento.");
         } finally {
             setSubmitting(false);
         }
@@ -184,8 +184,8 @@ export default function PurchaseForm({ live }: { live?: LiveCheckout }) {
                 </div>
                 <div className="payment-details" id="payment-details" role="status">
                     <p>{!live ? "Pagamento online temporariamente indisponível." :
-                        payment === "card" ? "O formulário seguro abre após reservar o pedido." :
-                        "O QR Code é gerado após reservar o pedido."}</p>
+                        payment === "card" ? "O formulário seguro abre após validar os dados da compra." :
+                        "O QR Code é gerado após validar os dados da compra."}</p>
                 </div>
             </fieldset>
             <div>

@@ -18,9 +18,7 @@ export type AdminOrder = {
         state?: string;
         postalCode: string;
     } | null;
-    payment_status: "paid" | "pending";
-    created_at: string;
-    paid_at: string | null;
+    paid_at: string;
 };
 
 export type RecentOrders =
@@ -37,8 +35,8 @@ export async function getRecentOrders(user: User): Promise<RecentOrders> {
 
     const { data, error } = await supabase
         .from("orders")
-        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,payment_status,created_at,paid_at")
-        .in("payment_status", ["paid", "pending"])
+        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,paid_at")
+        .eq("payment_status", "paid")
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(20)

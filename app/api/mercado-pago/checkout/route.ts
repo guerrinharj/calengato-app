@@ -48,7 +48,7 @@ async function reserve(request: NextRequest, session: MercadoPagoSession, input:
     const price = productionTest ? liveTestPriceCents : Math.round(campaign.price * 100);
     const address = { postalCode, street, number, complement, city: quote.city, state: quote.state };
 
-    const { data: order, error } = await session.config.supabase.rpc("reserve_calendar_order", {
+    const { data: order, error } = await session.config.supabase.rpc("reserve_calendar_checkout", {
         order_id: id, buyer: name, email, whatsapp: phone, units: quantity,
         price, freight, pickup: null, address, stock: liveStock(),
     });
@@ -61,11 +61,21 @@ async function reserve(request: NextRequest, session: MercadoPagoSession, input:
     return NextResponse.json({ id: order.id, amount: order.total_cents / 100, publicKey: session.seller.publicKey });
 }
 
+async function paymentRecord(session: MercadoPagoSession, id: string) {
+    // A confirmed order takes precedence over its checkout attempt and tracks later reversals.
+    const fields = "total_cents,unit_price_cents,buyer_name,buyer_email,payment_status,payment_review,mercado_pago_id";
+    const supabase = session.config.supabase;
+    const order = await supabase.from("orders").select(fields).eq("id", id).maybeSingle();
+    if (order.error) throw new Error("Falha na consulta do pedido");
+    if (order.data) return order.data;
+
+    const attempt = await supabase.from("checkout_attempts").select(fields).eq("id", id).maybeSingle();
+    if (attempt.error) throw new Error("Falha na consulta da tentativa");
+    return attempt.data;
+}
+
 async function pay(session: MercadoPagoSession, input: Record<string, unknown>, id: string) {
-    const { data: order, error } = await session.config.supabase.from("orders")
-        .select("total_cents,unit_price_cents,buyer_name,buyer_email,payment_status,mercado_pago_id")
-        .eq("id", id).maybeSingle();
-    if (error) throw new Error("Falha na consulta de pedido");
+    const order = await paymentRecord(session, id);
     const productionTest = order?.unit_price_cents === liveTestPriceCents;
     if (productionTest && !(await getAdminUser())) return fail("Teste exclusivo para administradores.", 403);
     if (order?.payment_status === "paid") return NextResponse.json({ status: "approved" });
@@ -110,13 +120,12 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
         });
 
     if (!payment || !(await reconcilePayment(session, payment, id))) {
-        return fail("Não foi possível confirmar o retorno do Mercado Pago. Tente novamente neste pedido.", 502);
+        return fail("Não foi possível confirmar o retorno do Mercado Pago. Tente novamente nesta tentativa.", 502);
     }
 
     if (payment.status === "approved") {
-        const verified = await session.config.supabase.from("orders").select("payment_status").eq("id", id).single();
-        if (verified.error) throw new Error("Falha ao consultar o estado do pagamento");
-        return NextResponse.json({ status: verified.data.payment_status === "paid" ? "approved" : "review" });
+        const verified = await paymentRecord(session, id);
+        return NextResponse.json({ status: verified?.payment_status === "paid" ? "approved" : "review" });
     }
 
     const transaction = payment.point_of_interaction?.transaction_data;
@@ -124,7 +133,7 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
         typeof transaction?.qr_code === "string" &&
         typeof transaction?.qr_code_base64 === "string" && /^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(transaction.qr_code_base64);
     if (pix && payment.status === "pending" && !qr) {
-        return fail("O Mercado Pago ainda não retornou o QR Code. Tente gerar novamente neste pedido.", 502);
+        return fail("O Mercado Pago ainda não retornou o QR Code. Tente gerar novamente nesta tentativa.", 502);
     }
     return NextResponse.json({
         status: payment.status,
@@ -133,9 +142,7 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
 }
 
 async function statusFor(session: MercadoPagoSession, id: string) {
-    const { data, error } = await session.config.supabase.from("orders")
-        .select("payment_status,payment_review").eq("id", id).maybeSingle();
-    if (error) throw new Error("Falha na consulta da situação");
+    const data = await paymentRecord(session, id);
     if (!data) return fail("Pedido indisponível.", 404);
     const status = data.payment_review ? "review"
         : data.payment_status === "paid" ? "approved"

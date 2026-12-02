@@ -1,105 +1,221 @@
 # Calengato 2027
 
-Aplicação web Next.js (App Router), React, TypeScript, Tailwind e Three.js via React Three Fiber. Três rotas reais: `/`, `/login`, `/admin`. Não é uma SPA de HTML estático ou navegação por hash.
+Calengato é uma campanha independente de venda de um calendário de parede para arrecadar recursos destinados às protetoras que administram colônias de gatos. O site reúne a vitrine editorial, a compra com entrega e um painel administrativo. A aplicação usa Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4, Three.js com React Three Fiber e Drei, Supabase Postgres/Auth e Mercado Pago Checkout Bricks.
 
-## Executar
+- [Páginas e componentes](#páginas-e-componentes)
+- [Compra, frete e estoque](#compra-frete-e-estoque)
+- [Integração com o Mercado Pago](#integração-com-o-mercado-pago)
+- [Supabase e acesso administrativo](#supabase-e-acesso-administrativo)
+- [Ambientes e configuração](#ambientes-e-configuração)
+- [Verificação e diagnóstico](#verificação-e-diagnóstico)
 
-Node.js 22+.
+## Executar localmente
+
+Use Node.js 22 ou mais recente e npm. Com o lockfile do projeto, `npm ci` instala as versões registradas.
 
 ```bash
-npm install
+npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Acesse http://localhost:3000. Para checar: `npm run typecheck` e `npm run build`.
+Abra `http://localhost:3000`. A vitrine abre sem configurar pagamentos. Para testar login, preencha as variáveis públicas do Supabase e configure uma conta administrativa. Para testar pagamento, siga a configuração de sandbox. Mantenha `.env.local` fora do Git.
 
-### Login administrativo
+## Páginas e componentes
 
-1. Copie `.env.example` para `.env.local` e preencha `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` com os dados públicos do projeto.
-2. Cadastre a conta administrativa em **Authentication → Users** no Supabase. Adicione o UUID da conta em `SUPABASE_ADMIN_USER_IDS`, com vírgulas entre os UUIDs quando houver mais de um administrador. Uma lista vazia bloqueia o painel para todas as contas.
-3. Reinicie o servidor e entre em `/login` com o e-mail e a senha da conta. A sessão usa cookies HTTP-only e o servidor verifica a autorização antes de renderizar `/admin`. O botão **Sair** encerra a sessão deste navegador. Em produção, sirva a aplicação por HTTPS.
+| Rota | Responsabilidade |
+| --- | --- |
+| [`/`](app/page.tsx) | Vitrine, apresentação da campanha e checkout dentro da mesma página. Seleciona a configuração de pagamento no servidor e entrega ao navegador os dados necessários à interface. |
+| [`/login`](app/login/page.tsx) | Entrada administrativa por e-mail e senha. As ações de [login e logout](app/login/actions.ts) usam Supabase Auth. |
+| [`/admin`](app/admin/page.tsx) | Verifica a sessão e a allowlist no servidor. Renderiza cards de pedidos, estado do vínculo da conta recebedora, aviso de pagamentos em revisão e ações administrativas disponíveis. |
 
-Use `DATABASE_URL` apenas quando precisar de uma conexão direta ao Postgres. O Git ignora `.env.local`.
+### Vitrine e calendário
 
-### Conectar a conta recebedora do Mercado Pago
+| Componente | Papel |
+| --- | --- |
+| [`storefront.tsx`](components/storefront.tsx) | Alterna entre vitrine e checkout, preserva o mês selecionado e mantém um canvas WebGL por vez. |
+| [`landing-page.tsx`](components/landing-page.tsx), [`home-parallax.tsx`](components/home-parallax.tsx) | Compõem a página editorial, seus textos e efeitos visuais. |
+| [`calendar-photos.tsx`](components/calendar-photos.tsx) | Exibe as fotos e controla os miados. No celular, toque na foto. No desktop, clique ou pressione uma tecla para liberar o áudio e passe o cursor sobre a foto. Há um controle para silenciar. [Créditos e licenças do áudio](public/assets/meows/creditos.txt) |
+| [`calendar-viewer.tsx`](components/calendar-viewer.tsx) | Gerencia navegação e estado do visualizador, carrega a cena dinamicamente sem SSR e apresenta as artes em 2D quando necessário. |
+| [`calendar-scene.tsx`](components/calendar-scene.tsx) | Implementa as folhas, as faces frente e verso, a espiral, a rotação X/Y e a animação de dobra ao navegar entre meses adjacentes. A geometria é aproximada. |
+| [`calendar-logo.tsx`](components/calendar-logo.tsx), [`calendar-corners.tsx`](components/calendar-corners.tsx) | Renderizam a marca e os ornamentos da composição. |
 
-1. Configure `NEXT_PUBLIC_SITE_URL` com a origem HTTPS do ambiente. No painel de desenvolvedores do Mercado Pago, cadastre a URL exata `https://SEU-DOMINIO/api/mercado-pago/callback` como URL de redirecionamento e habilite PKCE.
-2. Configure `MERCADO_PAGO_CLIENT_ID`, `MERCADO_PAGO_CLIENT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` e `MERCADO_PAGO_TOKEN_ENCRYPTION_KEY` no ambiente do servidor. Use `openssl rand -base64 32` para gerar a chave de criptografia e guarde-a junto dos segredos do ambiente.
-3. Aplique a migração de conexão do Mercado Pago em `supabase/migrations/`. Em `/admin`, gere o convite e envie o link em particular à titular. O convite dura 30 minutos e pode ser usado uma vez. Gerar outro convite invalida o anterior.
-4. A titular abre o link, entra na própria conta e autoriza pelo Mercado Pago. Ao concluir, atualize `/admin` para conferir o identificador da conta vinculada. O vínculo inicial é único.
+As 26 artes originais ficam em [`public/assets/calendar/`](public/assets/calendar/). A capa usa `page-26.jpg`, a contracapa usa `page-25.jpg` e os meses usam pares consecutivos de foto e datas, de janeiro (`page-01.jpg` e `page-02.jpg`) a dezembro (`page-23.jpg` e `page-24.jpg`). O favicon está em [`app/icon.png`](app/icon.png). O layout raiz configura tipografia local e o idioma `pt-BR`. Os estilos ficam em [`globals.css`](app/globals.css), [`storefront.css`](app/storefront.css) e [`backoffice.css`](app/backoffice.css).
 
-Se o painel indicar que a tabela existe mas falta o registro inicial, execute no SQL Editor do mesmo projeto Supabase:
+### Checkout e administração
 
-```sql
-insert into public.mercado_pago_connection (id) values (1) on conflict (id) do nothing;
+| Componente | Papel |
+| --- | --- |
+| [`checkout-layout.tsx`](components/checkout-layout.tsx) | Compõe a tela de checkout e escolhe o formulário de compra ou o teste isolado, conforme a configuração recebida. |
+| [`purchase-form.tsx`](components/purchase-form.tsx) | Coleta quantidade, dados de contato e endereço. Consulta a cotação por CEP, apresenta o total e inicia uma tentativa de pagamento antes de montar o formulário de pagamento de produção. |
+| [`test-payment.tsx`](components/test-payment.tsx) | Apesar do nome, monta o **Payment Brick** tanto no fluxo real quanto no teste. Envia os dados do Brick ao endpoint correspondente, mostra o QR Code Pix e acompanha a confirmação do pedido de produção. |
+| [`login-form.tsx`](components/login-form.tsx) | Renderiza a entrada de administradores e o retorno da ação de autenticação. |
+| [`admin-dashboard.tsx`](components/admin-dashboard.tsx) | Mostra até 20 pedidos com pagamento confirmado, do mais novo ao mais antigo pela data de criação. O card mostra contato, quantidade, total, situação, identificador e endereço com CEP quando salvo. Datas são exibidas em `America/Sao_Paulo`. |
+| [`mercado-pago-connection.tsx`](components/mercado-pago-connection.tsx) | Apresenta a ação para gerar o convite privado de vinculação da conta recebedora. |
+
+## Compra, frete e estoque
+
+O checkout oferece **entrega**. O preço público atual é **R$ 120,00 por calendário**, definido em [`lib/campaign.ts`](lib/campaign.ts). O total é calculado no servidor em centavos inteiros e gravado no pedido com preço unitário, quantidade e frete. Alterações no preço da campanha afetam novas compras.
+
+### Como o frete é calculado
+
+1. [`GET /api/frete`](app/api/frete/route.ts) valida o CEP e consulta o ViaCEP para identificar cidade e UF. A consulta externa de CEP usa somente o CEP. O checkout usa essas informações para completar o endereço.
+2. O município do Rio de Janeiro, identificado pelo código IBGE `3304557`, tem frete cortesia. A origem de postagem para as demais cotações é `22231-040`.
+3. Para outros destinos, a aplicação pode usar faixas de CEP e quantidade configuradas em [`SHIPPING_RATES_JSON`](lib/shipping/rates.ts). Há também cinco cotações PAC de referência embutidas, válidas para uma unidade nos CEPs `24020-007`, `01001-000`, `30130-010`, `70040-010` e `50030-230`.
+4. Sem tarifa aplicável, o servidor tenta a [API Preço dos Correios](lib/shipping/correios.ts) quando configurada. Se a API não devolver uma tarifa, pode usar o [simulador público PAC à vista](lib/shipping/public-correios.ts). A estimativa pública pode ficar em cache por até uma hora.
+5. O servidor recalcula o frete ao iniciar o checkout. Se a cotação estiver indisponível, a compra fica sem valor confirmado até uma nova tentativa.
+
+`SHIPPING_RATES_JSON` é uma lista de objetos com `fromCep`, `toCep` e `pricesCents`. Os dois CEPs têm oito dígitos. Em `pricesCents`, a chave é a quantidade e o valor é a tarifa em centavos. Evite faixas sobrepostas para a mesma quantidade. A configuração `CORREIOS_PACKAGES_JSON` usa a quantidade como chave e informa `weightGrams`, `lengthCm`, `widthCm` e `heightCm` do pacote inteiro. Uma unidade tem embalagem padrão de 15 × 11 × 8 cm e 300 g. Quantidades maiores precisam de configuração própria para cotação por embalagem.
+
+### Como o estoque é comprometido
+
+- A tiragem confirmada vem de `CALENGATO_CONFIRMED_STOCK`. A função Postgres `reserve_calendar_checkout` usa um bloqueio transacional para somar as unidades comprometidas e registrar uma tentativa sem ultrapassar a tiragem. Repetir a chamada com o mesmo UUID reaproveita a tentativa.
+- A tentativa de checkout fica na tabela privada `checkout_attempts`. Uma tentativa pendente compromete estoque, inclusive enquanto o Pix aguarda pagamento. O sistema mantém a regra de estoque pendente sem prazo local, então checkouts abandonados podem continuar comprometendo estoque.
+- A tabela `orders` recebe um novo pedido somente após a conciliação de um pagamento aprovado. A mesma transação grava o pedido pago e deixa de contar a tentativa separadamente no estoque. Recusa e cancelamento liberam as unidades de uma tentativa pendente.
+- Pedidos pendentes criados pelo fluxo antigo continuam elegíveis para conciliação e ocupando estoque. O painel lista vendas pagas. Aprovações recebidas após estados terminais podem sinalizar revisão.
+- A validade do QR Code Pix é definida pelo Mercado Pago.
+
+## Integração com o Mercado Pago
+
+A conta recebedora pertence à titular que faz a autorização OAuth. O servidor usa essa autorização para criar e consultar pagamentos. O navegador usa a Public Key para montar o Payment Brick, que tokeniza o cartão. A aplicação envia o token ao Mercado Pago e persiste os dados necessários ao pedido. Número de cartão e CVV ficam no formulário do provedor. O checkout oferece Pix e cartão à vista dentro da home.
+
+### Organograma da integração
+
+```mermaid
+flowchart TD
+    Admin["Administrador do Calengato"] --> Invite["Convite privado de vinculação"]
+    Invite --> Seller["Titular autoriza no Mercado Pago"]
+    Seller --> OAuth["Callback OAuth com PKCE"]
+    OAuth --> Connection["Supabase: credenciais criptografadas"]
+
+    Buyer["Comprador na home"] --> Form["Quantidade, contato, endereço e frete"]
+    Form --> Reserve["Servidor valida e registra tentativa"]
+    Reserve --> Attempts["Supabase: tentativa privada e estoque comprometido"]
+    Reserve --> Brick["Payment Brick: Pix ou cartão à vista"]
+    Brick --> Pay["Servidor: criação ou consulta do pagamento"]
+    Connection --> Pay
+    Pay --> MP["Mercado Pago: API de pagamentos"]
+    MP --> Result["Resultado imediato ou QR Code Pix"]
+    Result --> Reconcile["Servidor: validação e conciliação"]
+    MP --> Hook["Webhook assinado de pagamento"]
+    Hook --> Fetch["Servidor consulta a transação autenticada"]
+    Connection --> Fetch
+    Fetch --> Reconcile
+    Reconcile --> Attempts
+    Reconcile -->|"Pagamento aprovado"| Orders["Supabase: pedido pago"]
+    Attempts --> Status
+    Orders --> Status["Checkout consulta o status do pedido"]
+    Orders --> Panel["Painel administrativo"]
 ```
 
-### Habilitar o checkout de produção
+### 1. Vincular a conta recebedora
 
-1. Aplique também a migração `20261201010000_checkout_payments.sql` no Supabase.
-2. Em **Mercado Pago → Webhooks → Produção**, cadastre `https://calengato-app.vercel.app/api/mercado-pago/webhook` para **Pagamentos**. Coloque a assinatura secreta em `MERCADO_PAGO_WEBHOOK_SECRET` no servidor.
-3. Configure `CALENGATO_CONFIRMED_STOCK` com a tiragem real. O checkout oferece exclusivamente entrega. Com a conta titular vinculada e a configuração verificada, use `MERCADO_PAGO_LIVE_ENABLED=true` no ambiente de produção e publique a versão atual.
-4. Publique a versão atual do checkout antes de aplicar a migração `20261202000000_keep_pending_stock.sql`. A partir dessa migração, pedidos pendentes, inclusive os já existentes, ocupam estoque sem prazo de expiração local. Pedidos abandonados podem ocupar estoque até que tenham um status definitivo. O Mercado Pago controla a validade do QR Code Pix. A renovação automática da autorização ainda está pendente. Acompanhe o vencimento da autorização no painel antes de receber pedidos.
+1. Em [`/admin`](app/admin/page.tsx), a [ação de geração do convite](app/admin/mercado-pago-actions.ts) valida o administrador e gera um link de uso único com validade de 30 minutos. Gerar outro convite invalida o anterior.
+2. A titular abre [`/api/mercado-pago/autorizar`](app/api/mercado-pago/autorizar/route.ts), entra na própria conta do Mercado Pago e autoriza a aplicação. O fluxo vincula a tentativa ao navegador com cookie e usa OAuth com PKCE.
+3. [`/api/mercado-pago/callback`](app/api/mercado-pago/callback/route.ts) valida o retorno e troca o código pelas credenciais no servidor. [`connection.ts`](lib/mercado-pago/connection.ts) cifra os tokens com AES-256-GCM antes da gravação no Supabase.
+4. O painel passa a mostrar a conta vinculada e avisa quando a autorização expira. A renovação automática dos tokens ainda está pendente.
 
-### Teste administrativo com cobrança real de R$ 1,00
+### 2. Iniciar o checkout e cobrar
 
-Após habilitar a produção, abra `/admin` e clique em **Testar Pix ou cartão por R$ 1,00**. Use uma sessão administrativa ativa e um endereço no município do Rio de Janeiro. O servidor fixa uma unidade, R$ 1,00 e frete grátis nesse fluxo. O checkout público continua com o preço da campanha. O teste de produção usa a conta vinculada, cria um pedido real e reserva estoque.
+O [endpoint de checkout](app/api/mercado-pago/checkout/route.ts) aceita três ações:
 
-### Testar Pix e cartão em sandbox por R$ 1,00
+| Ação | Comportamento |
+| --- | --- |
+| `reserve` | Valida quantidade, nome, e-mail, WhatsApp e endereço, recalcula o frete e chama a função de estoque. Devolve o UUID da tentativa, o valor em reais e a Public Key do Brick. |
+| `pay` | Consulta a tentativa, usa o total registrado no banco e envia o pagamento a `/v1/payments`. Usa o UUID como referência externa e chave de idempotência. Se a tentativa já tem ID de pagamento, consulta essa transação. Quando o Pix fica pendente, devolve o QR Code e o código copia e cola. |
+| `status` | Consulta a situação da tentativa ou do pedido confirmado no Supabase. A interface verifica periodicamente esse estado enquanto aguarda uma confirmação. |
 
-Abra a aplicação Calengato em Mercado Pago Developers e copie a Public Key e o Access Token de **Teste** do Checkout Bricks. O teste isolado aceita credenciais com prefixo `TEST-`. Em `.env.local` ou no ambiente **Preview** da Vercel, configure `MERCADO_PAGO_TEST_ENABLED=true`, `MERCADO_PAGO_TEST_PUBLIC_KEY` e `MERCADO_PAGO_TEST_ACCESS_TOKEN`. Use `npm run dev` localmente ou publique uma Preview.
+### 3. Confirmar e conciliar
 
-Ao clicar em **Comprar**, o ambiente de teste apresenta um calendário de R$ 1,00 e o formulário oficial do Mercado Pago. Use um cartão de teste divulgado pelo Mercado Pago ou selecione Pix para solicitar o QR Code. O teste isolado não gera pedidos da campanha, não movimenta estoque e não usa a autorização da titular. O modo de teste fica indisponível na produção.
+O [webhook](app/api/mercado-pago/webhook/route.ts) lê `data.id` da URL e valida o HMAC com `x-signature`, `x-request-id` e `MERCADO_PAGO_WEBHOOK_SECRET`. Para eventos de pagamento autenticados, consulta a transação no Mercado Pago usando a autorização da conta vinculada. [`live.ts`](lib/mercado-pago/live.ts) verifica conta recebedora, ambiente de produção, moeda BRL, valor e referência do pedido antes de chamar `apply_calendar_payment`. A função do banco verifica a correspondência com a tentativa e cria o pedido pago sob bloqueio transacional somente após a aprovação.
 
-### Pedidos no painel
+O checkout também tenta conciliar o retorno imediato da API. Para pagamentos que mudam de estado depois, como um Pix quitado no aplicativo do banco, a confirmação depende da notificação e da consulta autenticada. O painel lê o estado persistido no Supabase.
 
-Aplique a migração em `supabase/migrations/` no banco do projeto. Para autorizar a leitura dos pedidos, execute no SQL Editor como administrador do banco, substituindo o UUID abaixo pelo da conta já presente em `SUPABASE_ADMIN_USER_IDS`:
+## Supabase e acesso administrativo
+
+As migrações ficam em [`supabase/migrations/`](supabase/migrations/) e são aplicadas por ordem de versão.
+
+| Migração | Responsabilidade |
+| --- | --- |
+| `20261130000000_create_orders.sql` | Tabela `orders`, índices e política RLS de leitura para administradores autorizados. |
+| `20261201000000_mercado_pago_connection.sql` | Vínculo da conta recebedora e dados do convite OAuth, reservados ao servidor. |
+| `20261201010000_checkout_payments.sql` | Endereço, frete, identificador do Mercado Pago, sinalizador de revisão e funções de reserva e conciliação. |
+| `20261202000000_keep_pending_stock.sql` | Mantém itens pendentes no estoque comprometido sem expiração local. |
+| `20261202010000_checkout_attempts.sql` | Cria tentativas privadas e passa a registrar novas vendas em `orders` após a aprovação. Aplica-se antes de publicar a versão que usa `reserve_calendar_checkout`. |
+
+O acesso ao painel tem duas verificações:
+
+1. Cadastre a pessoa em **Supabase → Authentication → Users** e inclua o UUID em `SUPABASE_ADMIN_USER_IDS`. Separe múltiplos UUIDs por vírgula. A [verificação no servidor](lib/supabase/admin.ts) exige sessão válida e UUID na lista.
+2. Autorize a leitura dos pedidos com o metadado protegido `calengato_orders_admin`. Execute no SQL Editor do mesmo projeto Supabase, com uma conta autorizada a administrar o banco.
 
 ```sql
 update auth.users
 set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
     || '{"calengato_orders_admin": true}'::jsonb
-where id = '<UUID do administrador>'::uuid;
+where id = '<UUID do administrador>'::uuid
+returning id;
 ```
 
-Depois da alteração, saia e entre de novo para renovar o token. A política RLS usa esse metadado protegido e concede somente leitura a administradores de pedidos. O painel exibe até 20 pedidos pagos ou com pagamento pendente, dos mais novos aos mais antigos pela data de criação.
+Após a alteração, saia e entre novamente para atualizar o token. A política RLS usa o metadado protegido e concede leitura de pedidos aos administradores autorizados. As operações privilegiadas de pagamento ficam no servidor, com a chave de serviço. Os cards apresentam os dados de contato e entrega somente na área administrativa. A tabela mantém os valores do pedido em centavos e as datas em `timestamptz`.
 
-## O que existe
+## Ambientes e configuração
 
-- Miados ligados por padrão na página inicial. No celular, toque numa foto para ouvir o miado daquele gato. No desktop, clique na página ou pressione uma tecla para liberar o áudio e passe o cursor sobre uma foto. Use **Silenciar miado** para desligar. As gravações e as licenças estão nos [créditos de áudio](public/assets/meows/creditos.txt).
+O arquivo [`.env.example`](.env.example) lista as variáveis usadas. Configure cada ambiente com as próprias credenciais. Variáveis com prefixo `NEXT_PUBLIC_` são públicas. Mantenha a chave de serviço, os segredos OAuth, a chave de criptografia e a assinatura do webhook apenas no servidor.
 
-- Páginas em `app/`, componentes React em `components/`, constantes em `lib/campaign.ts`.
-- Calendário WebGL com espiral de geometria 3D, rotação orbital X/Y, folhas frente/verso, animação de dobra entre meses adjacentes e fallback 2D. A geometria é aproximada, não baseada em medidas físicas confirmadas.
-- As 26 artes do PDF em `public/assets/calendar/` (JPEG). Páginas 1–24 são fotografia/mês em pares; 25 é contracapa e 26 é capa.
-- Checkout de entrega com validação de endereço, frete e total. O pedido é reservado quando a cobrança de produção está habilitada.
-- Login com Supabase Auth e painel restrito aos UUIDs autorizados. Os pedidos pagos recentes são exibidos em cartões.
-- O preço unitário é R$ 120,00 e o CEP de postagem é 22231-040. A tiragem de produção é configurada em `CALENGATO_CONFIRMED_STOCK`.
+| Variável | Uso |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Origem do site. Use a origem HTTPS no ambiente que vincula a conta recebedora. |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | URL e chave pública do projeto Supabase. |
+| `SUPABASE_ADMIN_USER_IDS` | Lista de UUIDs administrativos, separada por vírgula. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Acesso privilegiado do servidor para pedidos e conexão. |
+| `DATABASE_URL` | Conexão direta de Postgres, quando necessária para administração ou testes. |
+| `MERCADO_PAGO_CLIENT_ID`, `MERCADO_PAGO_CLIENT_SECRET` | Credenciais da aplicação OAuth do Mercado Pago. |
+| `MERCADO_PAGO_TOKEN_ENCRYPTION_KEY` | Chave de 32 bytes em Base64. Gere com `openssl rand -base64 32`. A leitura do vínculo existente depende da mesma chave. |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta configurada nos Webhooks da aplicação do Mercado Pago. |
+| `MERCADO_PAGO_LIVE_ENABLED`, `CALENGATO_CONFIRMED_STOCK` | Ativação explícita de cobranças e tiragem real. |
+| `MERCADO_PAGO_TEST_ENABLED`, `MERCADO_PAGO_TEST_PUBLIC_KEY`, `MERCADO_PAGO_TEST_ACCESS_TOKEN` | Teste isolado com credenciais do ambiente de teste. |
+| `SHIPPING_RATES_JSON`, `CORREIOS_PACKAGES_JSON` | Tarifas por faixa de CEP e dimensões por quantidade. |
+| `CORREIOS_USER`, `CORREIOS_API_CODE`, `CORREIOS_POSTING_CARD`, `CORREIOS_SERVICE_CODE` | Credenciais e serviço contratado para a API Preço dos Correios. |
 
-## Próximos passos com Codex
+### Produção
 
-1. Instalar dependências, rodar `npm run typecheck` e `npm run build`, testar as três rotas desktop/mobile e ajustar o modelo 3D (orientação das folhas, encadernação, dimensões e animação da capa).
-2. Completar as migrações SQL e políticas RLS para campanhas, estoque e pagamentos. Verificar a autorização administrativa em cada futura operação privilegiada.
-3. Implementar Checkout Pro no servidor. Validar preço/quantidade e estoque na base, reservar estoque atomicamente, persistir pedido, criar preferência de pagamento e redirecionar ao Mercado Pago. Não confiar no total enviado pelo browser.
-4. Implementar webhook Mercado Pago com verificação de assinatura, consulta autenticada do pagamento, conferência do valor/referência/moeda, idempotência, liberação de reservas expiradas e tratamento de reembolsos. A volta do checkout não comprova pagamento. Usar a home como destino de retorno, sem criar uma quarta página de UI.
-5. Acrescentar ao painel a lista de pedidos, o acompanhamento das entregas, a exportação e os indicadores de valores brutos e líquidos.
-6. Confirmar dados da campanha, regras de entrega, textos legais e privacidade. Testar PIX e cartão em ambiente de testes antes de publicar.
+1. Configure Supabase e aplique as migrações. Em um ambiente ativo, mantenha o checkout pausado durante a transição, aplique as migrações pendentes e publique a versão do app que usa `checkout_attempts` antes de reativar as compras.
+2. No Mercado Pago Developers, configure o callback OAuth exato `https://SEU-DOMINIO/api/mercado-pago/callback`, habilite PKCE e vincule a conta titular pelo painel.
+3. Em **Webhooks → Produção**, configure o tópico **Pagamentos** para `https://SEU-DOMINIO/api/mercado-pago/webhook`. Coloque a assinatura secreta dessa aplicação no ambiente **Production** da Vercel. Alterações nas variáveis exigem um novo deploy.
+4. Com a conta vinculada, a tiragem confirmada e o webhook configurado, habilite `MERCADO_PAGO_LIVE_ENABLED=true` no ambiente de produção. O código bloqueia cobranças reais no Vercel Preview.
 
-Mantenha a lista administrativa e os segredos de integração, como o token do Mercado Pago, o segredo do webhook e a chave Supabase service role, em variáveis exclusivas do servidor.
+Se a tabela de conexão estiver criada sem o registro inicial, o SQL de inicialização é:
 
-## Estado da verificação
+```sql
+insert into public.mercado_pago_connection (id)
+values (1)
+on conflict (id) do nothing;
+```
 
-Use `npm run typecheck` e `npm run build` para verificar o código. Ao configurar o projeto Supabase, confira o login com uma conta autorizada e uma conta fora da lista, além do logout e do redirecionamento de `/admin` sem sessão.
+### Teste isolado e teste administrativo
 
-# calengato-app
+| Modo | Efeito |
+| --- | --- |
+| **Sandbox** | Disponível em desenvolvimento local ou Vercel Preview, com variáveis de teste e credenciais `TEST-`. Usa a rota [`/api/mercado-pago/test-payment`](app/api/mercado-pago/test-payment/route.ts) e total de R$ 1,00. O fluxo é isolado da conta titular, dos pedidos da campanha e do estoque. |
+| **Teste administrativo de produção** | O painel oferece **Testar Pix ou cartão por R$ 1,00** quando a integração está habilitada. Exige sessão administrativa e endereço no município do Rio de Janeiro. Compromete estoque de uma unidade e usa a conta vinculada. A aprovação cria um pedido real. |
 
-### Vitrine e compra
+## Verificação e diagnóstico
 
-A rota pública `/` alterna entre a composição editorial e o checkout. O calendário abre em janeiro, mantém o mês selecionado ao trocar de composição e usa um canvas WebGL por vez. O formulário continua em modo demonstrativo.
+```bash
+npm run typecheck
+npm run build
+```
 
-O checkout consulta apenas o CEP no ViaCEP pelo servidor, preenche UF e cidade e aplica frete cortesia aos CEPs do município do Rio de Janeiro (código IBGE 3304557). Para outros municípios, o servidor soma o frete ao total do formulário. A primeira opção é `SHIPPING_RATES_JSON`, uma lista de faixas com os campos `fromCep` e `toCep` (oito dígitos) e `pricesCents` (objeto com a quantidade como chave e a tarifa em centavos como valor). Essa opção usa tarifas definidas pela campanha e funciona sem cadastro adicional. Faixas para a mesma quantidade não podem se sobrepor. Sem uma faixa configurada, o checkout aplica as cinco cotações PAC conferidas em 01/12/2026, exclusivamente para uma unidade e os CEPs 24020-007, 01001-000, 30130-010, 70040-010 e 50030-230.
+Os testes SQL ficam em [`supabase/tests/`](supabase/tests/). Execute `orders.sql`, `pending_stock.sql` e `checkout_attempts.sql` em um Postgres de teste com as migrações e os papéis do Supabase. Os scripts fazem rollback no final. Eles cobrem a política de leitura, a retenção de estoque por pedidos pendentes, a liberação por cancelamento e a aprovação de pedidos novos e anteriores à migração.
 
-Para destinos sem tarifa na tabela, o servidor pode consultar a API Preço dos Correios com origem 22231-040. Configure o usuário, o código de acesso à API, o cartão de postagem e o código do serviço contratado conforme `.env.example`. Em `CORREIOS_PACKAGES_JSON`, informe um objeto em que cada chave é a quantidade de calendários e o valor contém `weightGrams`, `lengthCm`, `widthCm` e `heightCm` do pacote inteiro para essa quantidade. Uma unidade usa a embalagem confirmada de 15 × 11 × 8 cm e 300 g por padrão. Quantidades maiores sem embalagem configurada e cotações indisponíveis ficam sem tarifa.
+Para validar a experiência, confira navegação do calendário, fallback 2D, cotação válida e inválida, total do pedido, Pix e cartão no sandbox, acesso administrativo e logout. Em produção, confira os status de entrega das notificações sem registrar payloads ou dados do comprador.
 
-Na ausência de tarifa fixa e de credenciais da API, o checkout também tenta consultar o simulador público dos Correios (PAC à vista), sem cadastro. O resultado é uma estimativa, sem embalagem, e fica em cache por até uma hora. Se o simulador estiver indisponível, o checkout informa a falha sem aplicar uma tarifa fictícia.
+| Sintoma | O que conferir |
+| --- | --- |
+| O login abre o painel, mas os pedidos aparecem sem permissão | Confira o metadado protegido no mesmo projeto Supabase e renove a sessão. |
+| O webhook recebe `401` | Confira `data.id`, os cabeçalhos de assinatura, a assinatura secreta da aplicação que enviou o evento e se o deploy ativo usa a variável de **Production** correta. |
+| O webhook recebe `503` ou `502` | Confira a configuração do servidor, a validade da autorização da titular, a consulta autenticada à API e o retorno da função de conciliação. |
+| Mercado Pago mostra Pix pendente | Compare o status da transação com a situação do pedido. O Pix pode estar esperando a transferência. A tentativa de checkout pode existir antes da criação da transação. |
+| Mercado Pago mostra aprovação e o Calengato continua pendente | Compare o ID da transação e a referência externa com o pedido no Supabase. Confira a entrega do `payment.updated` e o indicador de revisão. O handler atual pode devolver `200` mesmo se a conciliação retornar `false`. Confirme a atualização no banco. Para um pagamento já aprovado, preserve a transação existente durante o diagnóstico. |
 
-O recebimento de Pix e cartão depende da autorização da conta vendedora no Mercado Pago. Para abrir campos seguros de cartão dentro do checkout, a integração precisa usar o Card Payment Brick. O formulário atual apresenta o estado de cada opção de pagamento em modo demonstrativo.
+O painel atual lista pedidos e sinaliza pagamentos para revisão. Acompanhamento de despacho, exportação CSV, reembolso pelo painel e renovação automática do OAuth ainda não estão implementados.

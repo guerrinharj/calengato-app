@@ -8,7 +8,7 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
 });
 
 const messages = {
-    empty: "Nenhum pedido pago ou com pagamento pendente.",
+    empty: "Nenhum pedido com pagamento confirmado.",
     unavailable: "Não foi possível consultar os pedidos. Recarregue a página para tentar novamente.",
     permission_required: "Esta conta ainda não tem permissão para consultar pedidos no Supabase.",
 };
@@ -16,7 +16,7 @@ const messages = {
 export default function AdminDashboard({ ordersResult }: { ordersResult: RecentOrders }) {
     return (
         <section aria-labelledby="orders-title">
-            <h1 id="orders-title" className="backoffice-title">Pedidos recentes</h1>
+            <h1 id="orders-title" className="backoffice-title">Pedidos pagos</h1>
             <div className="backoffice-order-list">
                 {ordersResult.status === "ready" ? (
                     ordersResult.orders.map((order) => (
@@ -34,15 +34,13 @@ export default function AdminDashboard({ ordersResult }: { ordersResult: RecentO
 
 function OrderDetails({ order }: { order: AdminOrder }) {
     const address = order.delivery_address;
-    const paid = order.payment_status === "paid";
-    const date = paid ? order.paid_at : order.created_at;
 
     return (
         <>
             <header>
                 <h2>{order.buyer_name}</h2>
                 <p className="backoffice-order-total">
-                    <span>{paid ? "Total pago" : "Total a pagar"}</span>{money(order.total_cents / 100)}
+                    <span>Total pago</span>{money(order.total_cents / 100)}
                 </p>
             </header>
             <dl>
@@ -60,14 +58,12 @@ function OrderDetails({ order }: { order: AdminOrder }) {
                 </div>
                 <div>
                     <dt>Pagamento</dt>
-                    <dd>{paid ? "Confirmado" : "Pendente"}</dd>
+                    <dd>Confirmado</dd>
                 </div>
-                {date && (
-                    <div>
-                        <dt>{paid ? "Pagamento confirmado em" : "Pedido criado em"}</dt>
-                        <dd><time dateTime={date}>{dateTime.format(new Date(date))}</time></dd>
-                    </div>
-                )}
+                <div>
+                    <dt>Pagamento confirmado em</dt>
+                    <dd><time dateTime={order.paid_at}>{dateTime.format(new Date(order.paid_at))}</time></dd>
+                </div>
                 {order.pickup_point_name && (
                     <div>
                         <dt>Ponto de retirada</dt>

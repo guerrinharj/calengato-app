@@ -166,7 +166,7 @@ export default function TestPayment({
             {!directPix && <Script src="https://sdk.mercadopago.com/js/v2"
                 onReady={() => setSdkReady(true)}
                 onError={() => { setLoading(false); setError("SDK do Mercado Pago indisponível."); }} />}
-            <div className="total"><span>{orderId ? "Total do pedido" : "1 calendário · teste"}</span><strong>{money(amount)}</strong></div>
+            <div className="total"><span>{orderId ? "Total da compra" : "1 calendário · teste"}</span><strong>{money(amount)}</strong></div>
             {!orderId && <p className="note">Ambiente de teste. Use os dados de teste do Mercado Pago.</p>}
             {onBack && !result && <button className="outline" type="button" onClick={onBack}>Voltar ao formulário</button>}
             {loading && !error && <p role="status">Carregando pagamento…</p>}
@@ -200,7 +200,7 @@ export default function TestPayment({
                         </>
                     )}
                     {orderId && onBack && ["rejected", "cancelled", "expired"].includes(result.status) && (
-                        <button className="outline" type="button" onClick={onBack}>Fazer novo pedido</button>
+                        <button className="outline" type="button" onClick={onBack}>Tentar novo pagamento</button>
                     )}
                     {!orderId && <button className="outline" type="button" onClick={() => {
                         setResult(null);
