@@ -35,7 +35,7 @@ export default function AdminDashboard({ ordersResult, pendingResult }: {
             </section>
             {pendingResult.status !== "permission_required" && (
                 <section className="backoffice-pending-payments" aria-labelledby="pending-payments-title">
-                    <h2 id="pending-payments-title">Pagamentos pendentes</h2>
+                    <h2 id="pending-payments-title" className="backoffice-title">Pagamentos pendentes</h2>
                     <div className="backoffice-order-list">
                         {pendingResult.status === "ready" ? pendingResult.payments.map((payment) => (
                             <PendingPaymentCard key={payment.id} payment={payment} />
