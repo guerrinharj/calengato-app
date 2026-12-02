@@ -38,7 +38,7 @@ export async function getRecentOrders(user: User): Promise<RecentOrders> {
     const { data, error } = await supabase
         .from("orders")
         .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,payment_status,created_at,paid_at")
-        .or(`payment_status.eq.paid,and(payment_status.eq.pending,reservation_expires_at.gt.${new Date().toISOString()})`)
+        .in("payment_status", ["paid", "pending"])
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(20)

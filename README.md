@@ -39,7 +39,7 @@ insert into public.mercado_pago_connection (id) values (1) on conflict (id) do n
 1. Aplique também a migração `20261201010000_checkout_payments.sql` no Supabase.
 2. Em **Mercado Pago → Webhooks → Produção**, cadastre `https://calengato-app.vercel.app/api/mercado-pago/webhook` para **Pagamentos**. Coloque a assinatura secreta em `MERCADO_PAGO_WEBHOOK_SECRET` no servidor.
 3. Configure `CALENGATO_CONFIRMED_STOCK` com a tiragem real. O checkout oferece exclusivamente entrega. Com a conta titular vinculada e a configuração verificada, use `MERCADO_PAGO_LIVE_ENABLED=true` no ambiente de produção e publique a versão atual.
-4. O checkout reserva estoque por 50 minutos, revalida o frete no servidor e processa Pix e cartão à vista pela conta vinculada. Pagamentos que chegam após a reserva ficam para revisão. O painel sinaliza pedidos em revisão. A renovação automática da autorização ainda está pendente. Acompanhe o vencimento no painel antes de receber pedidos.
+4. Publique a versão atual do checkout antes de aplicar a migração `20261202000000_keep_pending_stock.sql`. A partir dessa migração, pedidos pendentes, inclusive os já existentes, ocupam estoque sem prazo de expiração local. Pedidos abandonados podem ocupar estoque até que tenham um status definitivo. O Mercado Pago controla a validade do QR Code Pix. A renovação automática da autorização ainda está pendente. Acompanhe o vencimento da autorização no painel antes de receber pedidos.
 
 ### Teste administrativo com cobrança real de R$ 1,00
 
@@ -62,7 +62,7 @@ set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
 where id = '<UUID do administrador>'::uuid;
 ```
 
-Depois da alteração, saia e entre de novo para renovar o token. A política RLS usa esse metadado protegido e concede somente leitura a administradores de pedidos. O painel exibe até 20 pedidos pagos ou com pagamento pendente e reserva vigente, dos mais novos aos mais antigos pela data de criação.
+Depois da alteração, saia e entre de novo para renovar o token. A política RLS usa esse metadado protegido e concede somente leitura a administradores de pedidos. O painel exibe até 20 pedidos pagos ou com pagamento pendente, dos mais novos aos mais antigos pela data de criação.
 
 ## O que existe
 

@@ -55,24 +55,22 @@ async function reserve(request: NextRequest, session: MercadoPagoSession, input:
     if (error) throw new Error("Falha na reserva");
     if (!order?.id) return fail("Estoque insuficiente para esta compra.", 409);
     if (order.buyer_email !== email || order.quantity !== quantity || order.unit_price_cents !== price ||
-        order.payment_status !== "pending" ||
-        Date.parse(order.reservation_expires_at) <= Date.now()) {
-        return fail("A reserva anterior expirou. Volte e refaça o pedido.", 409);
+        order.payment_status !== "pending") {
+        return fail("Este pedido não está disponível para pagamento.", 409);
     }
     return NextResponse.json({ id: order.id, amount: order.total_cents / 100, publicKey: session.seller.publicKey });
 }
 
 async function pay(session: MercadoPagoSession, input: Record<string, unknown>, id: string) {
     const { data: order, error } = await session.config.supabase.from("orders")
-        .select("total_cents,unit_price_cents,buyer_name,buyer_email,payment_status,reservation_expires_at,mercado_pago_id")
+        .select("total_cents,unit_price_cents,buyer_name,buyer_email,payment_status,mercado_pago_id")
         .eq("id", id).maybeSingle();
     if (error) throw new Error("Falha na consulta de pedido");
     const productionTest = order?.unit_price_cents === liveTestPriceCents;
     if (productionTest && !(await getAdminUser())) return fail("Teste exclusivo para administradores.", 403);
     if (order?.payment_status === "paid") return NextResponse.json({ status: "approved" });
-    if (!order?.reservation_expires_at || order.payment_status !== "pending" ||
-        Date.parse(order.reservation_expires_at) <= Date.now() + 60_000) {
-        return fail("A reserva está indisponível. Volte para iniciar outro pedido.", 409);
+    if (order?.payment_status !== "pending") {
+        return fail("Este pedido não está disponível para pagamento.", 409);
     }
 
     const payer = input.payer as { identification?: { type?: unknown; number?: unknown } } | undefined;
@@ -80,10 +78,6 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
     const method = clean(input.payment_method_id, 40);
     const document = clean(identifier?.number, 20).replace(/\D/g, "");
     const pix = method === "pix";
-    const pixExpiration = Date.parse(order.reservation_expires_at) - 5 * 60_000;
-    if (pix && !order.mercado_pago_id && pixExpiration <= Date.now() + 31 * 60_000) {
-        return fail("A reserva está perto de expirar. Volte para iniciar outro pedido.", 409);
-    }
     const token = clean(input.token, 256);
     const issuer = String(input.issuer_id ?? "");
     if (!/^[a-z0-9_-]+$/.test(method)) return fail("Selecione um meio de pagamento.", 400);
@@ -111,8 +105,7 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
                     ...(pix && { first_name: firstName, last_name: otherNames.join(" ") || undefined }),
                     identification: { type: identifier?.type, number: document },
                 },
-                ...(pix ? { date_of_expiration: new Date(pixExpiration).toISOString() }
-                    : { token, installments: 1, issuer_id: /^\d{1,16}$/.test(issuer) ? issuer : undefined }),
+                ...(!pix && { token, installments: 1, issuer_id: /^\d{1,16}$/.test(issuer) ? issuer : undefined }),
             }),
         });
 
@@ -141,13 +134,12 @@ async function pay(session: MercadoPagoSession, input: Record<string, unknown>, 
 
 async function statusFor(session: MercadoPagoSession, id: string) {
     const { data, error } = await session.config.supabase.from("orders")
-        .select("payment_status,payment_review,reservation_expires_at").eq("id", id).maybeSingle();
+        .select("payment_status,payment_review").eq("id", id).maybeSingle();
     if (error) throw new Error("Falha na consulta da situação");
-    if (!data?.reservation_expires_at) return fail("Pedido indisponível.", 404);
+    if (!data) return fail("Pedido indisponível.", 404);
     const status = data.payment_review ? "review"
         : data.payment_status === "paid" ? "approved"
         : data.payment_status === "failed" ? "rejected"
-        : data.payment_status === "pending" && Date.parse(data.reservation_expires_at) <= Date.now() ? "expired"
         : data.payment_status;
     return NextResponse.json({ status });
 }
