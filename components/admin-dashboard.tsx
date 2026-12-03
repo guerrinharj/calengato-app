@@ -1,5 +1,5 @@
 import { money } from "@/lib/campaign";
-import type { AdminOrder, PendingPayment, RecentOrders, getPendingPayments } from "@/lib/supabase/orders";
+import type { AdminOrder, PaymentList, PaymentSummary, RecentOrders } from "@/lib/supabase/orders";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "medium",
@@ -13,9 +13,10 @@ const messages = {
     permission_required: "Esta conta ainda não tem permissão para consultar pedidos no Supabase.",
 };
 
-export default function AdminDashboard({ ordersResult, pendingResult }: {
+export default function AdminDashboard({ ordersResult, pendingResult, expiredResult }: {
     ordersResult: RecentOrders;
-    pendingResult: Awaited<ReturnType<typeof getPendingPayments>>;
+    pendingResult: PaymentList;
+    expiredResult: PaymentList;
 }) {
     return (
         <div>
@@ -33,21 +34,8 @@ export default function AdminDashboard({ ordersResult, pendingResult }: {
                     )}
                 </div>
             </section>
-            {pendingResult.status !== "permission_required" && (
-                <section className="backoffice-pending-payments" aria-labelledby="pending-payments-title">
-                    <h2 id="pending-payments-title" className="backoffice-title">Pagamentos pendentes</h2>
-                    <div className="backoffice-order-list">
-                        {pendingResult.status === "ready" ? pendingResult.payments.map((payment) => (
-                            <PendingPaymentCard key={payment.id} payment={payment} />
-                        )) : (
-                            <p className="backoffice-order backoffice-order-empty">
-                                {pendingResult.status === "empty" ? "Nenhum pagamento pendente." :
-                                    "Não foi possível consultar os pagamentos pendentes."}
-                            </p>
-                        )}
-                    </div>
-                </section>
-            )}
+            <PaymentSection result={pendingResult} kind="pending" />
+            <PaymentSection result={expiredResult} kind="expired" />
         </div>
     );
 }
@@ -109,19 +97,45 @@ function OrderDetails({ order }: { order: AdminOrder }) {
     );
 }
 
-function PendingPaymentCard({ payment }: { payment: PendingPayment }) {
+const paymentSections = {
+    pending: { title: "Pagamentos pendentes", empty: "Nenhum pagamento pendente." },
+    expired: { title: "Pedidos expirados", empty: "Nenhum pedido expirado." },
+};
+
+function PaymentSection({ result, kind }: { result: PaymentList; kind: keyof typeof paymentSections }) {
+    if (result.status === "permission_required") return null;
+    const { title, empty } = paymentSections[kind];
+    const headingId = `${kind}-payments-title`;
+
+    return (
+        <section className="backoffice-payment-list-section" aria-labelledby={headingId}>
+            <h2 id={headingId} className="backoffice-title">{title}</h2>
+            <div className="backoffice-order-list">
+                {result.status === "ready" ? result.payments.map((payment) => (
+                    <PaymentCard key={payment.id} payment={payment} expired={kind === "expired"} />
+                )) : (
+                    <p className="backoffice-order backoffice-order-empty">
+                        {result.status === "empty" ? empty : messages.unavailable}
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function PaymentCard({ payment, expired }: { payment: PaymentSummary; expired: boolean }) {
     return (
         <article className="backoffice-order">
             <header>
                 <h3>{payment.buyer_name}</h3>
                 <p className="backoffice-order-total">
-                    <span>Valor da tentativa</span>{money(payment.total_cents / 100)}
+                    <span>{expired ? "Valor do pedido" : "Valor da tentativa"}</span>{money(payment.total_cents / 100)}
                 </p>
             </header>
             <dl>
                 <div>
                     <dt>Pagamento</dt>
-                    <dd>{payment.payment_review ? "Em revisão" :
+                    <dd>{payment.payment_review ? "Em revisão" : expired ? "Expirado" :
                         payment.mercado_pago_id ? "Aguardando confirmação" : "Sem transação vinculada"}</dd>
                 </div>
                 <div>
@@ -132,6 +146,14 @@ function PendingPaymentCard({ payment }: { payment: PendingPayment }) {
                     <dt>Iniciado em</dt>
                     <dd><time dateTime={payment.created_at}>{dateTime.format(new Date(payment.created_at))}</time></dd>
                 </div>
+                {expired && payment.reservation_expires_at && (
+                    <div>
+                        <dt>Fim da reserva</dt>
+                        <dd><time dateTime={payment.reservation_expires_at}>
+                            {dateTime.format(new Date(payment.reservation_expires_at))}
+                        </time></dd>
+                    </div>
+                )}
                 {payment.mercado_pago_id && (
                     <div>
                         <dt>ID no Mercado Pago</dt>
