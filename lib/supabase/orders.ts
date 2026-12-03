@@ -19,13 +19,15 @@ export type AdminOrder = {
         postalCode: string;
     } | null;
     paid_at: string;
+    delivered_at: string | null;
+    payment_status: "paid" | "refunded" | "charged_back";
 };
 
 export type RecentOrders =
-    | { status: "ready"; orders: AdminOrder[] }
+    | { status: "ready"; orders: AdminOrder[]; hasMore: boolean }
     | { status: "empty" | "unavailable" | "permission_required" };
 
-export async function getRecentOrders(user: User): Promise<RecentOrders> {
+export async function getRecentOrders(user: User, delivered: boolean, page: number): Promise<RecentOrders> {
     if (user.app_metadata.calengato_orders_admin !== true) {
         return { status: "permission_required" };
     }
@@ -33,17 +35,23 @@ export async function getRecentOrders(user: User): Promise<RecentOrders> {
     const supabase = await createSupabaseClient();
     if (!supabase) return { status: "unavailable" };
 
-    const { data, error } = await supabase
-        .from("orders")
-        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,paid_at")
-        .eq("payment_status", "paid")
-        .order("created_at", { ascending: false })
+    const pageSize = 20;
+    const start = (page - 1) * pageSize;
+    const query = supabase.from("orders")
+        .select("id,buyer_name,buyer_email,buyer_whatsapp,quantity,total_cents,pickup_point_name,delivery_address,paid_at,delivered_at,payment_status");
+    const filtered = delivered
+        ? query.not("delivered_at", "is", null)
+        : query.eq("payment_status", "paid").is("delivered_at", null);
+    const { data, error } = await filtered
+        .order(delivered ? "delivered_at" : "created_at", { ascending: false })
         .order("id", { ascending: false })
-        .limit(20)
+        .range(start, start + pageSize)
         .overrideTypes<AdminOrder[], { merge: false }>();
 
     if (error) return { status: "unavailable" };
-    return data?.length ? { status: "ready", orders: data } : { status: "empty" };
+    return data?.length
+        ? { status: "ready", orders: data.slice(0, pageSize), hasMore: data.length > pageSize }
+        : { status: "empty" };
 }
 
 export type PaymentSummary = {

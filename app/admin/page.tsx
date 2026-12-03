@@ -24,9 +24,16 @@ function connectionIssue(result: { status: number; error: { code: string } | nul
     return "O Supabase não respondeu à consulta de conexão. Confira a configuração e tente novamente.";
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: {
+    searchParams: Promise<{ pedidos?: string; pagina?: string }>;
+}) {
     const user = await getAdminUser();
     if (!user) redirect("/login");
+
+    const params = await searchParams;
+    const delivered = params.pedidos === "entregues";
+    const requestedPage = Number(params.pagina ?? 1);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 10000 ? requestedPage : 1;
 
     const config = mercadoPagoConfig();
     const connection = await config?.db.select("seller_id,token_expires_at").eq("id", 1).maybeSingle();
@@ -49,7 +56,9 @@ export default async function AdminPage() {
     if (migration?.error) issues.push("Aplique a migração de pedidos e pagamentos.");
 
     const [ordersResult, pendingResult, expiredResult] = await Promise.all([
-        getRecentOrders(user), getPendingPayments(user, config?.supabase), getExpiredOrders(user),
+        getRecentOrders(user, delivered, page),
+        delivered ? null : getPendingPayments(user, config?.supabase),
+        delivered ? null : getExpiredOrders(user),
     ]);
 
     return (
@@ -64,7 +73,8 @@ export default async function AdminPage() {
                 </nav>
             </header>
             <div className="backoffice-admin-layout">
-                <AdminDashboard ordersResult={ordersResult} pendingResult={pendingResult} expiredResult={expiredResult} />
+                <AdminDashboard ordersResult={ordersResult} pendingResult={pendingResult} expiredResult={expiredResult}
+                    delivered={delivered} page={page} />
                 <section className="backoffice-payment" aria-labelledby="mp-title">
                     <h2 id="mp-title">Conta recebedora · Mercado Pago</h2>
                     {!config ? (

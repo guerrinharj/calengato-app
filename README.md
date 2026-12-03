@@ -51,7 +51,7 @@ As 26 artes originais ficam em [`public/assets/calendar/`](public/assets/calenda
 | [`purchase-form.tsx`](components/purchase-form.tsx) | Coleta quantidade, dados de contato e endereço. Consulta a cotação por CEP, apresenta o total e inicia uma tentativa de pagamento antes de montar o formulário de pagamento de produção. |
 | [`test-payment.tsx`](components/test-payment.tsx) | Apesar do nome, monta o **Payment Brick** tanto no fluxo real quanto no teste. Envia os dados do Brick ao endpoint correspondente, mostra o QR Code Pix e acompanha a confirmação do pedido de produção. |
 | [`login-form.tsx`](components/login-form.tsx) | Renderiza a entrada de administradores e o retorno da ação de autenticação. |
-| [`admin-dashboard.tsx`](components/admin-dashboard.tsx) | Separa **Pedidos pagos**, **Pagamentos pendentes** e **Pedidos expirados**, com até 20 registros por seção, do mais novo ao mais antigo pela data de criação. Os cards pagos mostram contato e endereço com CEP quando salvo. Os demais mostram valor, quantidade, situação, referência e ID do Mercado Pago quando disponível. Os expirados também mostram o fim da reserva quando registrado. Datas são exibidas em `America/Sao_Paulo`. |
+| [`admin-dashboard.tsx`](components/admin-dashboard.tsx) | Mostra **Pedidos pagos** aguardando entrega, **Pagamentos pendentes** e **Pedidos expirados**. Pedidos pagos e entregues têm 20 registros por página. Pendentes e expirados mostram até 20 registros recentes. Os cards pagos mostram contato e endereço com CEP quando salvo. Os demais mostram valor, quantidade, situação, referência e ID do Mercado Pago quando disponível. Os expirados também mostram o fim da reserva quando registrado. Datas são exibidas em `America/Sao_Paulo`. |
 | [`mercado-pago-connection.tsx`](components/mercado-pago-connection.tsx) | Apresenta a ação para gerar o convite privado de vinculação da conta recebedora. |
 
 ## Compra, frete e estoque
@@ -159,6 +159,12 @@ returning id;
 
 Após a alteração, saia e entre novamente para atualizar o token. A política RLS usa o metadado protegido e concede leitura de pedidos aos administradores autorizados. As operações privilegiadas de pagamento ficam no servidor, com a chave de serviço. Os cards apresentam os dados de contato e entrega somente na área administrativa. A tabela mantém os valores do pedido em centavos e as datas em `timestamptz`.
 
+## Entregas no painel
+
+Cada card mostra a situação da entrega. Em **Pedidos pagos**, clique em **Marcar como entregue**. O pedido vai para a visualização **Entregues** em `/admin?pedidos=entregues`, onde o card mostra a data da entrega. Clique em **Marcar como não entregue** no card para desfazer. Um pedido com pagamento confirmado volta à lista de pedidos pagos aguardando entrega. A entrega é independente da situação financeira, e apenas pedidos pagos podem ser marcados.
+
+O Supabase grava a data e o UUID do administrador que marcou a entrega. Aplique [a migração de entregas](supabase/migrations/20261203000000_order_delivery.sql) antes de publicar esta versão do painel. A permissão administrativa de pedidos e a sessão válida são exigidas também na ação de atualização.
+
 ## Conciliação manual no painel
 
 Use este fluxo quando o Mercado Pago já mostrar **Aprovado** e o Calengato ainda exibir o pedido antigo como **Pendente** ou **Expirado**.
@@ -224,7 +230,7 @@ npm run typecheck
 npm run build
 ```
 
-Os testes SQL ficam em [`supabase/tests/`](supabase/tests/). Execute `orders.sql`, `pending_stock.sql` e `checkout_attempts.sql` em um Postgres de teste com as migrações e os papéis do Supabase. Os scripts fazem rollback no final. Eles cobrem a política de leitura, a retenção de estoque por pedidos pendentes, a liberação por cancelamento e a aprovação de pedidos novos e anteriores à migração.
+Os testes SQL ficam em [`supabase/tests/`](supabase/tests/). Execute `orders.sql`, `pending_stock.sql`, `checkout_attempts.sql` e `order_delivery.sql` em um Postgres de teste com as migrações e os papéis do Supabase. Os scripts fazem rollback no final. Eles cobrem a política de leitura, a retenção de estoque por pedidos pendentes, a liberação por cancelamento e a aprovação de pedidos novos e anteriores à migração.
 
 Para validar a experiência, confira navegação do calendário, fallback 2D, cotação válida e inválida, total do pedido, Pix e cartão no sandbox, acesso administrativo e logout. Em produção, confira os status de entrega das notificações sem registrar payloads ou dados do comprador.
 
@@ -236,4 +242,4 @@ Para validar a experiência, confira navegação do calendário, fallback 2D, co
 | Mercado Pago mostra Pix pendente | Compare o status da transação com a situação do pedido. O Pix pode estar esperando a transferência. A tentativa de checkout pode existir antes da criação da transação. |
 | Mercado Pago mostra aprovação e o Calengato continua pendente | Compare o ID da transação e a referência externa com o pedido no Supabase. Confira a entrega do `payment.updated` e o indicador de revisão. O handler atual pode devolver `200` mesmo se a conciliação retornar `false`. Confirme a atualização no banco. Para um pagamento já aprovado, preserve a transação existente durante o diagnóstico. |
 
-O painel atual lista pedidos e sinaliza pagamentos para revisão. Acompanhamento de despacho, exportação CSV, reembolso pelo painel e renovação automática do OAuth ainda não estão implementados.
+O painel atual lista pedidos, registra entregas manuais e sinaliza pagamentos para revisão. Rastreamento de despacho, exportação CSV, reembolso pelo painel e renovação automática do OAuth ainda estão pendentes.

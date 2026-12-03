@@ -1,3 +1,5 @@
+import Link from "next/link";
+import OrderDeliveryForm from "./order-delivery-form";
 import { money } from "@/lib/campaign";
 import type { AdminOrder, PaymentList, PaymentSummary, RecentOrders } from "@/lib/supabase/orders";
 
@@ -8,34 +10,51 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
 });
 
 const messages = {
-    empty: "Nenhum pedido com pagamento confirmado.",
+    empty: "Nenhum pedido pago aguardando entrega.",
     unavailable: "Não foi possível consultar os pedidos. Recarregue a página para tentar novamente.",
     permission_required: "Esta conta ainda não tem permissão para consultar pedidos no Supabase.",
 };
 
-export default function AdminDashboard({ ordersResult, pendingResult, expiredResult }: {
+export default function AdminDashboard({ ordersResult, pendingResult, expiredResult, delivered, page }: {
     ordersResult: RecentOrders;
-    pendingResult: PaymentList;
-    expiredResult: PaymentList;
+    pendingResult: PaymentList | null;
+    expiredResult: PaymentList | null;
+    delivered: boolean;
+    page: number;
 }) {
+    const view = delivered ? "/admin?pedidos=entregues" : "/admin";
+    const pageHref = (number: number) => `${view}${delivered ? "&" : "?"}pagina=${number}`;
+    const hasMore = ordersResult.status === "ready" && ordersResult.hasMore;
+
     return (
         <div>
+            <nav className="backoffice-actions" aria-label="Listas de pedidos">
+                <Link href="/admin" className="backoffice-link" aria-current={!delivered ? "page" : undefined}>Pedidos</Link>
+                <Link href="/admin?pedidos=entregues" className="backoffice-link" aria-current={delivered ? "page" : undefined}>Entregues</Link>
+            </nav>
             <section aria-labelledby="orders-title">
-                <h1 id="orders-title" className="backoffice-title">Pedidos pagos</h1>
+                <h1 id="orders-title" className="backoffice-title">{delivered ? "Pedidos entregues" : "Pedidos pagos"}</h1>
                 <div className="backoffice-order-list">
                     {ordersResult.status === "ready" ? (
                         ordersResult.orders.map((order) => (
                             <article className="backoffice-order" key={order.id}>
                                 <OrderDetails order={order} />
+                                <OrderDeliveryForm orderId={order.id} delivered={delivered} />
                             </article>
                         ))
                     ) : (
-                        <p className="backoffice-order backoffice-order-empty">{messages[ordersResult.status]}</p>
+                        <p className="backoffice-order backoffice-order-empty">{delivered && ordersResult.status === "empty" ? "Nenhum pedido entregue nesta página." : messages[ordersResult.status]}</p>
                     )}
                 </div>
+                {(page > 1 || hasMore) && (
+                    <nav className="backoffice-actions backoffice-order-action" aria-label="Paginação de pedidos">
+                        {page > 1 && <Link href={pageHref(page - 1)} className="backoffice-link">Anteriores</Link>}
+                        {hasMore && <Link href={pageHref(page + 1)} className="backoffice-link">Próximos</Link>}
+                    </nav>
+                )}
             </section>
-            <PaymentSection result={pendingResult} kind="pending" />
-            <PaymentSection result={expiredResult} kind="expired" />
+            {pendingResult && <PaymentSection result={pendingResult} kind="pending" />}
+            {expiredResult && <PaymentSection result={expiredResult} kind="expired" />}
         </div>
     );
 }
@@ -48,7 +67,7 @@ function OrderDetails({ order }: { order: AdminOrder }) {
             <header>
                 <h2>{order.buyer_name}</h2>
                 <p className="backoffice-order-total">
-                    <span>Total pago</span>{money(order.total_cents / 100)}
+                    <span>{order.payment_status === "paid" ? "Total pago" : "Valor do pedido"}</span>{money(order.total_cents / 100)}
                 </p>
             </header>
             <dl>
@@ -66,11 +85,18 @@ function OrderDetails({ order }: { order: AdminOrder }) {
                 </div>
                 <div>
                     <dt>Pagamento</dt>
-                    <dd>Confirmado</dd>
+                    <dd>{order.payment_status === "paid" ? "Confirmado" : order.payment_status === "refunded" ? "Reembolsado" : "Contestado"}</dd>
                 </div>
                 <div>
                     <dt>Pagamento confirmado em</dt>
                     <dd><time dateTime={order.paid_at}>{dateTime.format(new Date(order.paid_at))}</time></dd>
+                </div>
+                <div>
+                    <dt>Entrega</dt>
+                    <dd>{order.delivered_at ? "Entregue" : "Não entregue"}</dd>
+                    {order.delivered_at && (
+                        <dd><time dateTime={order.delivered_at}>{dateTime.format(new Date(order.delivered_at))}</time></dd>
+                    )}
                 </div>
                 {order.pickup_point_name && (
                     <div>
