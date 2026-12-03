@@ -6,6 +6,7 @@ Calengato é uma campanha independente de venda de um calendário de parede para
 - [Compra, frete e estoque](#compra-frete-e-estoque)
 - [Integração com o Mercado Pago](#integração-com-o-mercado-pago)
 - [Supabase e acesso administrativo](#supabase-e-acesso-administrativo)
+- [Conciliação manual no painel](#conciliação-manual-no-painel)
 - [Ambientes e configuração](#ambientes-e-configuração)
 - [Verificação e diagnóstico](#verificação-e-diagnóstico)
 
@@ -50,7 +51,7 @@ As 26 artes originais ficam em [`public/assets/calendar/`](public/assets/calenda
 | [`purchase-form.tsx`](components/purchase-form.tsx) | Coleta quantidade, dados de contato e endereço. Consulta a cotação por CEP, apresenta o total e inicia uma tentativa de pagamento antes de montar o formulário de pagamento de produção. |
 | [`test-payment.tsx`](components/test-payment.tsx) | Apesar do nome, monta o **Payment Brick** tanto no fluxo real quanto no teste. Envia os dados do Brick ao endpoint correspondente, mostra o QR Code Pix e acompanha a confirmação do pedido de produção. |
 | [`login-form.tsx`](components/login-form.tsx) | Renderiza a entrada de administradores e o retorno da ação de autenticação. |
-| [`admin-dashboard.tsx`](components/admin-dashboard.tsx) | Mostra até 20 pedidos com pagamento confirmado, do mais novo ao mais antigo pela data de criação. A seção **Pagamentos pendentes** exibe em cards separados até 20 registros do fluxo antigo ainda pendentes e tentativas pendentes com transação vinculada. O card mostra contato, quantidade, total, situação, identificador e endereço com CEP quando salvo. Datas são exibidas em `America/Sao_Paulo`. |
+| [`admin-dashboard.tsx`](components/admin-dashboard.tsx) | Separa **Pedidos pagos**, **Pagamentos pendentes** e **Pedidos expirados**, com até 20 registros por seção, do mais novo ao mais antigo pela data de criação. Os cards pagos mostram contato e endereço com CEP quando salvo. Os demais mostram valor, quantidade, situação, referência e ID do Mercado Pago quando disponível. Os expirados também mostram o fim da reserva quando registrado. Datas são exibidas em `America/Sao_Paulo`. |
 | [`mercado-pago-connection.tsx`](components/mercado-pago-connection.tsx) | Apresenta a ação para gerar o convite privado de vinculação da conta recebedora. |
 
 ## Compra, frete e estoque
@@ -129,7 +130,7 @@ O [endpoint de checkout](app/api/mercado-pago/checkout/route.ts) aceita três a�
 
 O [webhook](app/api/mercado-pago/webhook/route.ts) lê `data.id` da URL e valida o HMAC com `x-signature`, `x-request-id` e `MERCADO_PAGO_WEBHOOK_SECRET`. Para eventos de pagamento autenticados, consulta a transação no Mercado Pago usando a autorização da conta vinculada. [`live.ts`](lib/mercado-pago/live.ts) verifica conta recebedora, ambiente de produção, moeda BRL, valor e referência do pedido antes de chamar `apply_calendar_payment`. A função do banco verifica a correspondência com a tentativa e cria o pedido pago sob bloqueio transacional somente após a aprovação.
 
-O checkout também tenta conciliar o retorno imediato da API. Para pagamentos que mudam de estado depois, como um Pix quitado no aplicativo do banco, o webhook pode receber a atualização e a consulta de status no checkout pode recuperá-la diretamente. No painel, use **Consultar pagamento no Mercado Pago** com o UUID de um pedido antigo para repetir a conciliação da transação vinculada. O painel lê o estado persistido no Supabase.
+O checkout também tenta conciliar o retorno imediato da API. Para pagamentos que mudam de estado depois, como um Pix quitado no aplicativo do banco, o webhook pode receber a atualização e a consulta de status no checkout pode recuperá-la diretamente. O painel lê o estado persistido no Supabase. Para recuperar a confirmação de um pedido antigo, siga a [conciliação manual no painel](#conciliação-manual-no-painel).
 
 ## Supabase e acesso administrativo
 
@@ -157,6 +158,23 @@ returning id;
 ```
 
 Após a alteração, saia e entre novamente para atualizar o token. A política RLS usa o metadado protegido e concede leitura de pedidos aos administradores autorizados. As operações privilegiadas de pagamento ficam no servidor, com a chave de serviço. Os cards apresentam os dados de contato e entrega somente na área administrativa. A tabela mantém os valores do pedido em centavos e as datas em `timestamptz`.
+
+## Conciliação manual no painel
+
+Use este fluxo quando o Mercado Pago já mostrar **Aprovado** e o Calengato ainda exibir o pedido antigo como **Pendente** ou **Expirado**.
+
+1. Em `/admin`, localize o card e copie a **Referência**, o UUID do pedido. O **ID no Mercado Pago** identifica a transação na conta recebedora.
+2. Na seção **Conta recebedora · Mercado Pago**, cole o UUID em **ID do pedido antigo** e clique em **Consultar pagamento no Mercado Pago**. A ação exige uma conta autorizada a consultar pedidos e um vínculo ativo com a conta recebedora.
+3. O servidor consulta a transação vinculada e valida a referência, o valor, a moeda e a conta recebedora. A resposta indica o que aconteceu.
+
+| Resposta ou situação | Como proceder |
+| --- | --- |
+| **Pagamento confirmado** | Confira o card em **Pedidos pagos**. O Supabase registrou a aprovação. |
+| **Pagamento ainda pendente** | Confira o status no Mercado Pago. No Pix, a transação pode estar aguardando a transferência. As 8 horas correspondem à validade de um novo QR Code. |
+| **Pagamento encaminhado para revisão** | Abra **Pedidos expirados** e confira a transação e o estoque antes de liberar o envio. A regra antiga pode ter liberado a reserva. |
+| **Pedido sem transação vinculada no Mercado Pago** | Localize o ID do pagamento na conta recebedora e confirme a correspondência com o pedido. A ferramenta atual exige que a transação já esteja vinculada ao registro antigo. |
+
+Use o resultado da consulta para orientar a conciliação e preserve a transação original. Quem já pagou não precisa pagar novamente. [Ação de conciliação administrativa](app/admin/reconcile-payment.ts)
 
 ## Ambientes e configuração
 
